@@ -112,6 +112,16 @@ export class BeaconWallet implements WalletProvider {
    */
   public client: DAppClient;
 
+  /**
+   * Creates a `BeaconWallet` wrapping the singleton octez.connect `DAppClient`.
+   *
+   * WalletConnect is enabled by default with octez.connect's shared ecosystem
+   * `projectId`. To use your own, register it at https://dashboard.reown.com/
+   * (with your dApp's allowed origins configured) and pass it via
+   * `options.walletConnectOptions.projectId` (typically injected from a
+   * frontend build-time environment variable). Set
+   * `options.disableWalletConnect` to turn WalletConnect off.
+   */
   constructor(options: DAppClientOptions) {
     const matrixNodes: NodeDistributions = {
       ...OCTEZJS_CURATED_MATRIX_NODES,
