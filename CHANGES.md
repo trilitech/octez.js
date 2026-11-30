@@ -174,6 +174,9 @@ Releases up to v25.0.0 are described in the
 - **local-forging**: parsing a smart rollup origination reads the whitelist within its declared
   length instead of consuming the rest of the operation, and an unknown public key hash tag raises
   `OperationDecodingError` (#177).
+- **local-forging**: parsing reads BLS proofs of possession and the proposals of a `proposals`
+  operation within their length prefixes, and rejects a proof whose length is not that of a BLS
+  signature (#177).
 
 ### Dependencies
 
