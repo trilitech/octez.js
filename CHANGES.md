@@ -110,6 +110,9 @@ Releases up to v25.0.0 are described in the
 - **local-forging**, **remote-signer**, **dapp-wallet**, **utils**: browser builds no longer depend
   on a global `Buffer` or on legacy polyfills. local-forging encodes and decodes Michelson strings,
   entrypoints and annotations with native UTF-8 handling (#177).
+- **michelson-encoder**: `PairToken` counts nested pair fields from the generated schema's fields,
+  and `ParameterSchema.hasAnnotation` reads them too (unwrapping an `option` root), so field
+  indexes and annotation detection are correct for nested pairs (#177).
 
 ### Dependencies
 
