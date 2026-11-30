@@ -8,9 +8,8 @@ import {
   ScriptedContracts,
   AILaunchCycleResponse,
 } from '@tezos-x/octez.js-rpc';
-import BigNumberJs from 'bignumber.js';
+import type BigNumberJs from 'bignumber.js';
 type BigNumber = InstanceType<typeof BigNumberJs>;
-const BigNumber = BigNumberJs;
 
 export type BigMapQuery = {
   id: string;

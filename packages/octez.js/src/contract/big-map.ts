@@ -1,8 +1,7 @@
 import { UnsupportedActionError } from '@tezos-x/octez.js-core';
 import { Schema, BigMapKeyType } from '@tezos-x/octez.js-michelson-encoder';
-import BigNumberJs from 'bignumber.js';
+import type BigNumberJs from 'bignumber.js';
 type BigNumber = InstanceType<typeof BigNumberJs>;
-const BigNumber = BigNumberJs;
 import { StorageProvider, BigMapValuesOptions, BigMapValuesPage } from './interface';
 import { HttpResponseError, STATUS_CODE } from '@tezos-x/octez.js-http-utils';
 import { BlockIdentifier } from '../read-provider/interface';
