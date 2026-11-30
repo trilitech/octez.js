@@ -145,3 +145,45 @@ test('fixPackage seeds "files" with "dist" when the package had none, instead of
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('checkPackage accepts explicit dist/ entries instead of the whole dist directory', () => {
+  const root = makeFixture();
+
+  try {
+    const dir = join(root, 'packages', 'octez.js-core');
+    writeJson(join(dir, 'package.json'), {
+      name: '@tezos-x/octez.js-core',
+      version: '25.0.0',
+      files: ['dist/octez.js-core.es6.js', 'dist/types', 'LICENSE', 'NOTICE'],
+    });
+    fixPackage(root, dir);
+
+    assert.deepEqual(readJson(join(dir, 'package.json')).files, [
+      'dist/octez.js-core.es6.js',
+      'dist/types',
+      'LICENSE',
+      'NOTICE',
+    ]);
+    assert.deepEqual(checkPackage(root, dir).problems, []);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('checkPackage flags a "files" array with nothing under dist', () => {
+  const root = makeFixture();
+
+  try {
+    const dir = join(root, 'packages', 'octez.js-core');
+    writeJson(join(dir, 'package.json'), {
+      name: '@tezos-x/octez.js-core',
+      version: '25.0.0',
+      files: ['lib', 'LICENSE', 'NOTICE'],
+    });
+    fixPackage(root, dir);
+
+    assert.deepEqual(checkPackage(root, dir).problems, ['"files" in package.json lists nothing under "dist"']);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

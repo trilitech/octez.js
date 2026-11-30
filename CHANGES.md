@@ -102,7 +102,8 @@ Releases up to v25.0.0 are described in the
 - **tzip16**: IPFS metadata is verified against its CID (raw and dag-pb UnixFS, SHA-256/SHA-512) and
   `sha256://` URIs are checked before the metadata is returned; a mismatch is rejected. Without an
   explicit gateway, the next default gateway is tried after an HTTP error, a timeout, an integrity
-  failure or invalid JSON. Each gateway has a 30-second total deadline (#177).
+  failure or invalid JSON. The default gateways are `ipfs.filebase.io` then `gateway.pinata.cloud`
+  (`4everland.io` is dropped), and each gateway has a 10-second total deadline (#177).
 - **http-utils**: a `Retry-After` longer than the request timeout is no longer waited for: the
   HTTP error is returned at once, so a caller with a deadline (such as the IPFS gateway fallback)
   can move on. Aborting a request through its `signal` also cancels a pending retry wait (#177).

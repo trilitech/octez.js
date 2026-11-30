@@ -49,8 +49,10 @@ function checkPackage(root, dir) {
 
   if (!pkg.files) {
     problems.push('package.json has no "files" array (publishes everything unfiltered)');
-  } else if (!pkg.files.includes('dist')) {
-    problems.push('"files" in package.json does not list "dist"');
+  } else if (!pkg.files.some((entry) => entry === 'dist' || entry.startsWith('dist/'))) {
+    // A package may list only part of its build output (tzip16 lists its bundles and types,
+    // not the unbundled dist/lib), so any dist/ entry counts.
+    problems.push('"files" in package.json lists nothing under "dist"');
   }
 
   return { name: pkg.name, problems };
