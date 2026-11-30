@@ -279,6 +279,12 @@ console.log(getPkhfromPk(publicKey));
 
 ### Tezos X cross-runtime calls
 
+> **Deprecated:** these helpers now live in the optional `@tezos-x/octez.js-tezosx` package, under
+> the same names. Import them from there; they will be removed from `@tezos-x/octez.js-utils` in a
+> future major release. The package is not a drop-in replacement: its error classes are distinct
+> (an error it throws is not an `instanceof` the utils class), its types differ (for example
+> `MichelineExpression` and the branded `Amount`), and its offline validation is stricter.
+
 On Tezos X, [NAC (Native Atomic Composability)](https://docs.etherlink.com/overview/native-atomic-composability) lets a contract of one runtime call the other within a single atomic transaction, through a gateway contract on the Michelson runtime and a precompile on the EVM runtime. These helpers wrap an operation of one runtime into the NAC call to sign and send on the other runtime. See the [documentation](https://octez-js.tezos.com/docs/next/tezosx_cross_runtime) for details.
 
 **Michelson → EVM:** wrap an EVM transaction into a call to the NAC gateway contract

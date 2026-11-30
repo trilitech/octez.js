@@ -81,6 +81,11 @@ Releases up to v25.0.0 are described in the
   cross-runtime call builders and exact amount conversions. It validates calls offline against
   the pinned kernel (destinations, entrypoint names, Michelson strings, callbacks). It ports the
   tezosx package of Taquito, which adapted these builders from our `utils/tezosx` (#177).
+- **utils**: the Tezos X cross-runtime helpers (`buildMichelsonToEvmCall`,
+  `buildEvmToMichelsonCall`, their types, errors and constants) are deprecated in favour of the
+  exports of the same name in `@tezos-x/octez.js-tezosx`, and will be removed in a future major
+  release. The new package is not a drop-in replacement: its error classes are distinct, its
+  types differ and its validation is stricter (#177).
 
 ### Fixes
 

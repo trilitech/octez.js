@@ -30,6 +30,11 @@ import type {
  * const call = buildMichelsonToEvmCall({ to: '0x…', value: 10n ** 15n });
  * await Tezos.contract.transfer(toTransferParams(call));
  * ```
+ *
+ * @deprecated Use the export of the same name in `@tezos-x/octez.js-tezosx` instead. That
+ * package is not a drop-in replacement: its error classes are distinct, its types differ and
+ * its validation is stricter. The Tezos X helpers of `@tezos-x/octez.js-utils` will be removed
+ * in a future major release.
  */
 export function buildMichelsonToEvmCall(
   tx: EvmTransactionRequest,
@@ -95,6 +100,11 @@ export function buildMichelsonToEvmCall(
  * `Tezos.wallet.transfer`.
  *
  * @throws {@link UnsafeMutezAmountError} if the amount does not fit in a JavaScript number
+ *
+ * @deprecated Use the export of the same name in `@tezos-x/octez.js-tezosx` instead. That
+ * package is not a drop-in replacement: its error classes are distinct, its types differ and
+ * its validation is stricter. The Tezos X helpers of `@tezos-x/octez.js-utils` will be removed
+ * in a future major release.
  */
 export function toTransferParams(call: GatewayCall): GatewayTransferParams {
   if (call.mutezAmount > BigInt(Number.MAX_SAFE_INTEGER)) {
