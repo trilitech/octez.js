@@ -450,7 +450,7 @@ export class HttpBackend {
           elapsedMs: Date.now() - requestStartedAt,
         });
 
-        // Keep the deadline and transport classification alive through body consumption.
+        // Keep the deadline active while retaining the existing body-error policy.
         readingResponseBody = true;
         return await readResponse(response);
       } catch (e: unknown) {
