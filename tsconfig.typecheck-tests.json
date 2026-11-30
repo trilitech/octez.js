@@ -35,6 +35,9 @@
     "packages/octez.js/test/wallet/smart-rollup.spec.ts",
     "packages/octez.js-sapling/test/sapling-tx-builder/output-order.spec.ts",
     "packages/octez.js-sapling/test/sapling-tx-builder/shuffle-outputs.spec.ts",
+    "packages/octez.js-local-forging/test/michelson/codec.spec.ts",
+    "packages/octez.js-michel-codec/test/micheline-parser.spec.ts",
+    "packages/octez.js-michel-codec/test/tz4-validation.spec.ts",
     "test-fixtures/consumers/sapling-output-order.types.ts"
   ]
 }

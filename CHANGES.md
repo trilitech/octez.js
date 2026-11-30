@@ -140,6 +140,9 @@ Releases up to v25.0.0 are described in the
 - **octez.js**: installing a wallet provider (`setProvider({ wallet })` or `setWalletProvider`)
   discards the cached public key hash and public key of `Tezos.wallet`, so they are read from the
   new provider; reads already in flight keep the previous cache (#177).
+- **local-forging**: `MichelsonValue` allows nested arrays, and `valueDecoder` and the other
+  decoders return precise types, so their results can be used as michel-codec `Expr` values without
+  casts (#177).
 
 ### Dependencies
 
