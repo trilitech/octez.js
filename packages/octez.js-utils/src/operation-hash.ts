@@ -62,6 +62,12 @@ export function getEthereumTransactionHash(michelsonOpHash: string): string {
  * @example getTezosOperationHash('0x0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20') // returns 'oon3NRVSUVJUDwBSfeMcXYFVU1GgFghM4ciDQsP8kuvpGrmj4kG'
  */
 export function getTezosOperationHash(evmTxHash: string): string {
+  if (typeof evmTxHash !== 'string') {
+    throw new InvalidHexStringError(
+      String(evmTxHash),
+      `Expecting a 32-byte Ethereum transaction hash`
+    );
+  }
   const parent = hex2buf(evmTxHash);
   if (parent.length !== 32) {
     throw new InvalidHexStringError(
