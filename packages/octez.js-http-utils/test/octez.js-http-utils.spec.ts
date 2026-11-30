@@ -484,6 +484,46 @@ describe('HttpBackend', () => {
         expect(result).toEqual({ ok: true });
       });
 
+      it('returns a 429 at once when its Retry-After exceeds the request timeout', async () => {
+        mockFetch.mockResolvedValue(
+          mockResponse({
+            status: 429,
+            statusText: 'Too Many Requests',
+            body: 'slow down',
+            headers: { 'retry-after': '5' },
+          })
+        );
+        const promise = backend.createRequest({ url: 'https://rpc.example.com/', timeout: 2_000 });
+        const assertion = expect(promise).rejects.toMatchObject({ status: 429 });
+        await vi.advanceTimersByTimeAsync(0);
+        await assertion;
+        expect(mockFetch).toHaveBeenCalledTimes(1);
+      });
+
+      it('stops waiting for a retry when the caller aborts', async () => {
+        mockFetch.mockResolvedValue(
+          mockResponse({
+            status: 429,
+            statusText: 'Too Many Requests',
+            body: 'slow down',
+            headers: { 'retry-after': '5' },
+          })
+        );
+        const controller = new AbortController();
+        const reason = new Error('caller gave up');
+        const promise = backend.createRequest({
+          url: 'https://rpc.example.com/',
+          signal: controller.signal,
+        });
+        const assertion = expect(promise).rejects.toBe(reason);
+        await vi.advanceTimersByTimeAsync(1_000);
+        controller.abort(reason);
+        await assertion;
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(mockFetch).toHaveBeenCalledTimes(1);
+        expect(vi.getTimerCount()).toBe(0);
+      });
+
       it('does not retry 429 on a non-retriable POST path', async () => {
         mockFetch.mockResolvedValue(
           mockResponse({ status: 429, statusText: 'Too Many Requests', body: 'slow down' })

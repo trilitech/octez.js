@@ -63,6 +63,8 @@ Releases up to v25.0.0 are described in the
   makes the default transaction builder shuffle the outputs, private change included, before
   signing, so change is no longer always the last output. The default, `'preserve'`, keeps the
   current order. An unknown value throws the exported `InvalidSaplingOutputOrderError` (#164).
+- **http-utils**: `HttpBackend.createRequestBytes` fetches a binary response with a bound on its
+  size, and request options accept a caller `signal` to cancel a request (#177).
 
 ### Fixes
 
@@ -97,6 +99,13 @@ Releases up to v25.0.0 are described in the
   CommonJS build, so the package can be imported without a DOM. Using the wallet still needs a
   browser: in plain Node, creating it fails on the missing `localStorage`. `@types/chrome` is now a
   dependency, so consumers type-check the declarations without installing it themselves (#164).
+- **tzip16**: IPFS metadata is verified against its CID (raw and dag-pb UnixFS, SHA-256/SHA-512) and
+  `sha256://` URIs are checked before the metadata is returned; a mismatch is rejected. Without an
+  explicit gateway, the next default gateway is tried after an HTTP error, a timeout, an integrity
+  failure or invalid JSON. Each gateway has a 30-second total deadline (#177).
+- **http-utils**: a `Retry-After` longer than the request timeout is no longer waited for: the
+  HTTP error is returned at once, so a caller with a deadline (such as the IPFS gateway fallback)
+  can move on. Aborting a request through its `signal` also cancels a pending retry wait (#177).
 
 ### Dependencies
 
@@ -121,6 +130,8 @@ Releases up to v25.0.0 are described in the
 - CI: `build-lint-docs-unit` and the http-utils tests also run on Node 26, and the README lists Node
   26 LTS as supported (#164).
 - Fix some remaining places in the README and docs to emphasize the separation between Taquito and octez.js, so that ECAD Labs is still credited for their work (#TODO).
+- Backport of Taquito `a7694e10..4fcdb541` (up to v25.2.0-rc0), one commit per upstream commit
+  (#177).
 
 ## v25.0.1 (2026-11-13)
 
