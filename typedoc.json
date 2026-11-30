@@ -19,7 +19,8 @@
     "./packages/octez.js-contracts-library/src/octez.js-contracts-library.ts",
     "./packages/octez.js-sapling/src/octez.js-sapling.ts",
     "./packages/octez.js-michel-codec/src/octez.js-michel-codec.ts",
-    "./packages/octez.js-wallet-connect/src/octez.js-wallet-connect.ts"
+    "./packages/octez.js-wallet-connect/src/octez.js-wallet-connect.ts",
+    "./packages/octez.js-tezosx/src/octez.js-tezosx.ts"
   ],
   "exclude": [
     "**/*.spec.ts",
