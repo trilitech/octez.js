@@ -1,0 +1,40 @@
+{
+  "name": "@tezos-x/octez.js-tezosx",
+  "version": "25.1.0-rc.1",
+  "description": "Experimental unsigned Tezos X cross-runtime call builders.",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "main": "./dist/lib/octez.js-tezosx.js",
+  "module": "./dist/octez.js-tezosx.mjs",
+  "types": "./dist/types/octez.js-tezosx.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/octez.js-tezosx.d.ts",
+      "import": "./dist/octez.js-tezosx.mjs",
+      "require": "./dist/lib/octez.js-tezosx.js"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "prebuild": "rimraf dist",
+    "build": "tsc -p tsconfig.prod.json --module commonjs && rollup -c rollup.config.mjs",
+    "test": "vitest run --config vitest.config.ts",
+    "lint": "eslint --ext .ts src test",
+    "version-stamp": "node ../octez.js/version-stamping.js"
+  },
+  "dependencies": {
+    "@tezos-x/octez.js-core": "^25.1.0-rc.1",
+    "@tezos-x/octez.js-michel-codec": "^25.1.0-rc.1",
+    "@tezos-x/octez.js-utils": "^25.1.0-rc.1",
+    "viem": "2.47.2"
+  }
+}

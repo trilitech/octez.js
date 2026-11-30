@@ -68,6 +68,9 @@
       "@tezos-x/octez.js-utils": [
         "./packages/octez.js-utils/src/octez.js-utils.ts"
       ],
+      "@tezos-x/octez.js-tezosx": [
+        "./packages/octez.js-tezosx/src/octez.js-tezosx.ts"
+      ],
       "@tezos-x/octez.js-wallet-connect": [
         "./packages/octez.js-wallet-connect/src/octez.js-wallet-connect.ts"
       ]
