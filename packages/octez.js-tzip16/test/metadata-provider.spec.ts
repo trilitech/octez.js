@@ -37,9 +37,8 @@ describe('Metadata provider test', () => {
   });
 
   it('Should succesfully fetch metadata on https', async () => {
-    mockHttpHandler.getMetadata.mockResolvedValue(
-      `{"name":"test","description":"A metadata test","version":"0.1","license":"MIT","authors":["octez.js <https://octez.js.io/>"],"homepage":"https://octez.js.io/"}`
-    );
+    const raw = `{"name":"test","description":"A metadata test","version":"0.1","license":"MIT","authors":["octez.js <https://octez.js.io/>"],"homepage":"https://octez.js.io/"}`;
+    mockHttpHandler.getMetadata.mockResolvedValue(raw);
 
     const metadata = await metadataProvider.provideMetadata(
       mockContractAbstraction,
@@ -58,7 +57,7 @@ describe('Metadata provider test', () => {
         homepage: 'https://octez.js.io/',
       },
       integrityCheckResult: undefined,
-      sha256Hash: undefined,
+      sha256Hash: '3bce68b85f2820fc250a1c594a8155ecd6ca6d401692046a12bed8098bcd1cc1',
     });
   });
 
@@ -75,7 +74,7 @@ describe('Metadata provider test', () => {
       uri: 'http://storage.googleapis.com/octez-js-assets/tz16/metadata.json',
       metadata: { name: 'test' },
       integrityCheckResult: undefined,
-      sha256Hash: undefined,
+      sha256Hash: '7d9fd2051fc32b32feab10946fab6bb91426ab7e39aa5439289ed892864aa91d',
     });
   });
 
@@ -101,7 +100,7 @@ describe('Metadata provider test', () => {
         homepage: 'https://octez.js.io/',
       },
       integrityCheckResult: undefined,
-      sha256Hash: undefined,
+      sha256Hash: '3bce68b85f2820fc250a1c594a8155ecd6ca6d401692046a12bed8098bcd1cc1',
     });
   });
 
@@ -127,7 +126,7 @@ describe('Metadata provider test', () => {
         homepage: 'https://octez.js.io/',
       },
       integrityCheckResult: undefined,
-      sha256Hash: undefined,
+      sha256Hash: '3bce68b85f2820fc250a1c594a8155ecd6ca6d401692046a12bed8098bcd1cc1',
     });
   });
 

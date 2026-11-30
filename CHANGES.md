@@ -113,6 +113,11 @@ Releases up to v25.0.0 are described in the
 - **michelson-encoder**: `PairToken` counts nested pair fields from the generated schema's fields,
   and `ParameterSchema.hasAnnotation` reads them too (unwrapping an `option` root), so field
   indexes and annotation detection are correct for nested pairs (#177).
+- **tzip16**: `getMetadata()` always returns the `sha256Hash` of the raw metadata, and
+  `integrityCheckResult` is `true` when a `sha256://` hash or the handler (as the IPFS handler,
+  through the new optional `Handler.integrityVerified`) verified it. The metadata envelope is cached
+  per contract abstraction, and executing a storage view no longer modifies the cached view code
+  (#177).
 
 ### Dependencies
 
