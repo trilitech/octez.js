@@ -50,6 +50,8 @@ This object exposes different methods we are going to use to set up our wallet. 
 
 The `BeaconWallet` is a package implementing the TZIP-10 standard that describes the communication between a dapp (decentralized application on Tezos) and a wallet (e.g., a browser extension). The Beacon wallet works with any wallet that supports the TZIP-10 standard (for example, the Beacon extension, Temple, or Kukai). This package is the recommended way of connecting your dapp to a wallet. In addition to being future-proof, it gives your users the freedom to choose the wallet they want.
 
+Under the hood, octez.connect picks a transport for each wallet: browser extensions (such as Temple) communicate locally through `postMessage`, peer-to-peer wallets (such as Kukai web) go through Matrix relay nodes, and WalletConnect wallets (such as Kukai iOS) use WalletConnect v2. octez.js provides a curated list of Matrix nodes, which you can extend or override with the `matrixNodes` option. WalletConnect is enabled by default with a shared ecosystem `projectId`; `walletConnectOptions` sets your own `projectId` and does not replace the Matrix or extension transports. This is different from the separate [`@tezos-x/octez.js-wallet-connect`](walletconnect) package, a WalletConnect-only wallet provider that requires your own `projectId`.
+
 First, the `BeaconWallet` class must be imported:
 
 ```js
