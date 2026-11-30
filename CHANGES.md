@@ -122,6 +122,9 @@ Releases up to v25.0.0 are described in the
   default Octez RPC ACL), `getValuesPage`, `listValues` and `isEmpty` reject with the new
   `BigMapValuesAccessDeniedError`, a `PermissionDeniedError` that explains the alternatives.
   `PermissionDeniedError` is re-exported by `@tezos-x/octez.js` (#177).
+- **michel-codec**: `packDataBytes` and `unpackDataBytes` handle tz4 (BLS) addresses and key hashes,
+  and an address with an entrypoint keeps every `%` after the first one in the entrypoint name
+  (#177).
 
 ### Dependencies
 
