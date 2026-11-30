@@ -75,6 +75,8 @@ Releases up to v25.0.0 are described in the
   the shielded-tez one; `createShieldedTx` also accepts bound data (#177).
 - **michel-codec**: BLS12-381 public keys (`BLpk…`) can be packed, unpacked and validated as `key`
   values; decoding a key or key hash rejects trailing bytes (#177).
+- **contracts-library**, **core**, **sapling**, **timelock**: the package `VERSION` constant is
+  exported, as in the other packages (#177).
 
 ### Fixes
 
@@ -153,6 +155,8 @@ Releases up to v25.0.0 are described in the
   signatures and contracts given in binary form are decoded, numeric tokens (`int`, `nat`, `mutez`)
   and BLS, chest and Sapling tokens reject out-of-range or malformed values, and maps order their
   keys like the protocol. A new test checks the tokens against michel-codec (#177).
+- **octez.js**: replacing the wallet provider of a context also discards the cached identity of
+  `context.wallet`, not only of `Tezos.wallet` (#177).
 
 ### Dependencies
 
