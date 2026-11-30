@@ -118,6 +118,10 @@ Releases up to v25.0.0 are described in the
   through the new optional `Handler.integrityVerified`) verified it. The metadata envelope is cached
   per contract abstraction, and executing a storage view no longer modifies the cached view code
   (#177).
+- **octez.js**: when the RPC node refuses to list big-map values (HTTP 401 or 403, as with the
+  default Octez RPC ACL), `getValuesPage`, `listValues` and `isEmpty` reject with the new
+  `BigMapValuesAccessDeniedError`, a `PermissionDeniedError` that explains the alternatives.
+  `PermissionDeniedError` is re-exported by `@tezos-x/octez.js` (#177).
 
 ### Dependencies
 
