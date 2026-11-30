@@ -54,6 +54,11 @@ THIS SOFTWARE IS PROVIDED "AS IS" AND ANY EXPRESSED OR IMPLIED WARRANTIES, INCLU
 
 ## WalletConnect Project ID
 
+Under the hood, octez.connect picks a transport per wallet: browser extensions (such as Temple)
+communicate locally via `postMessage`, TZIP-10 P2P wallets (such as Kukai web) use Matrix relay
+nodes (curated by octez.js by default), and WalletConnect-enabled wallets (such as Kukai iOS) use
+WalletConnect v2. `walletConnectOptions` does not replace Matrix or extension transports.
+
 octez.connect enables WalletConnect by default with a shared ecosystem `projectId`, so wallets
 that connect through WalletConnect work without registering anything. To use your own, register a
 `projectId` at [Reown Cloud](https://dashboard.reown.com/), configure your allowed origins list,

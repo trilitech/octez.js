@@ -115,6 +115,12 @@ export class BeaconWallet implements WalletProvider {
   /**
    * Creates a `BeaconWallet` wrapping the singleton octez.connect `DAppClient`.
    *
+   * Under the hood, octez.connect chooses a transport per wallet: browser
+   * extensions (such as Temple) use local `postMessage`, TZIP-10 P2P wallets
+   * (such as Kukai web) use Matrix relay nodes (curated by octez.js via
+   * `matrixNodes`), and WalletConnect-enabled wallets (such as Kukai iOS) use
+   * WalletConnect v2.
+   *
    * WalletConnect is enabled by default with octez.connect's shared ecosystem
    * `projectId`. To use your own, register it at https://dashboard.reown.com/
    * (with your dApp's allowed origins configured) and pass it via
