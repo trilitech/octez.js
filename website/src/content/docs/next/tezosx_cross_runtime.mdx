@@ -89,3 +89,7 @@ await walletClient.sendTransaction({
 A `transfer` can credit a user account (`tz…`) or a contract (`KT1…`); a `call-michelson` targets a `KT1…` contract and an entrypoint name given without its `%` prefix. Amounts are in mutez.
 
 The `parameter` of a `call-michelson` is either binary Micheline (hex, without the `05` pack prefix) or a Michelson expression with an optional `type`, packed with `@tezos-x/octez.js-michel-codec`.
+
+## Operation hashes
+
+A cross-runtime call is mirrored in the other runtime by a synthetic operation. To find it from the hash of the operation you sent, see [Tezos X cross-runtime operation hashes](utils#tezos-x-cross-runtime-operation-hashes).
