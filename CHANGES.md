@@ -73,6 +73,8 @@ Releases up to v25.0.0 are described in the
 - **sapling**: `SaplingTransactionBuilder` and `SaplingForger` are exported, with their input and
   transaction types, to build Sapling transactions with custom bound data for contracts other than
   the shielded-tez one; `createShieldedTx` also accepts bound data (#177).
+- **michel-codec**: BLS12-381 public keys (`BLpk…`) can be packed, unpacked and validated as `key`
+  values; decoding a key or key hash rejects trailing bytes (#177).
 
 ### Fixes
 
