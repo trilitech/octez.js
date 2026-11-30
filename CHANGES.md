@@ -107,6 +107,9 @@ Releases up to v25.0.0 are described in the
 - **http-utils**: a `Retry-After` longer than the request timeout is no longer waited for: the
   HTTP error is returned at once, so a caller with a deadline (such as the IPFS gateway fallback)
   can move on. Aborting a request through its `signal` also cancels a pending retry wait (#177).
+- **local-forging**, **remote-signer**, **dapp-wallet**, **utils**: browser builds no longer depend
+  on a global `Buffer` or on legacy polyfills. local-forging encodes and decodes Michelson strings,
+  entrypoints and annotations with native UTF-8 handling (#177).
 
 ### Dependencies
 
@@ -122,6 +125,8 @@ Releases up to v25.0.0 are described in the
   (`@tezos-x/octez.js` from ledger-signer, remote-signer and timelock; `@tezos-x/octez.js-signer`
   and `@tezos-x/octez.js-utils` from timelock), and `@tezos-x/octez.js-rpc` moved from a dev
   dependency to a dependency of local-forging (#177).
+- **local-forging**: `buffer` and `fast-text-encoding` removed. **dapp-wallet**: `util` removed.
+  **utils**: `typedarray-to-buffer` removed (#177).
 
 ### Internal
 

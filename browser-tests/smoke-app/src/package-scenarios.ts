@@ -71,23 +71,61 @@ const signFixtureWatermarkedBytes =
 const signFixtureSignatureHex =
   '9b00f3b02e3760092415595548e2bd6532b0223d8ff282d31b6f30e35592b6b91a4c37fb0a6a24cc8b5176cc497e204ab722a4711803121ff51dc5a450cfd10b';
 
-// The packages must not rely on a Node.js `Buffer` global in the browser: a polyfill already
-// present on the page would hide a missing import, so scenarios assert its absence at every step.
-const assertNoGlobalBuffer = (when: string) => {
-  if (typeof (globalThis as { Buffer?: unknown }).Buffer !== 'undefined') {
-    throw new Error(`Invalid smoke setup: a global Buffer exists ${when}, which would mask missing imports`);
+const assertEqual = (actual: unknown, expected: unknown, label: string) => {
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    throw new Error(
+      `${label}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`
+    );
   }
 };
 
-const assertEqual = (actual: unknown, expected: unknown, label: string) => {
-  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
-    throw new Error(`${label}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+const utf8ForgerOperation = {
+  branch: 'BLxGBu48ybnWvZoaVLyXV4XVnhdeDc9V2NcB9wsegQniza6mxvX',
+  contents: [
+    {
+      kind: 'transaction',
+      source: 'tz1h5DrMhmdrGMpb3qkykU1RmCWoTYAkFJPu',
+      fee: '1496',
+      counter: '3970',
+      gas_limit: '2849',
+      storage_limit: '6572',
+      amount: '0',
+      destination: validContractAddress,
+      parameters: {
+        entrypoint: 'my_entrypoint',
+        value: {
+          prim: 'Pair',
+          args: [{ string: 'taquito 🐙 café' }, { int: '42' }],
+        },
+      },
+    },
+  ],
+};
+
+const expectedUtf8ForgedBytes =
+  'a3709dd3656c6d80bdfa9c3233d65bee9959207dae273e6fef48b7d6a2944d146c00eb1e5b162505a8b471dad53e6b95a287dc354eabd80b821fa116ac330001961c87824da8d4733dd7dee6f171e6c391c4240700ffff0d6d795f656e747279706f696e740000001b070701000000127461717569746f20f09f909920636166c3a9002a';
+
+const signingBytesFixture =
+  '0365cac93523b8c10346c0107cfea5e12ff3c759459020e532f299e2f41082f7cb6d0000f68c4abfa21dfc0c9efcf588190388cac85d9db60f81d6038b79d8030000000000b902000000b405000764045b0000000a2564656372656d656e74045b0000000a25696e6372656d656e740501035b0502020000008503210317057000010321057100020316072e020000002b032105700002032105710003034203210317057000010321057100020316034b051f020000000405200002020000002b0321057000020321057100030342032103170570000103210571000203160312051f0200000004052000020321053d036d0342051f020000000405200003000000020000';
+const signingSignatureFixture =
+  'sigiGUGvWRkoYuf7ReH3wWAYnpgBFTa2DJ4Nxi7v1Wy5KqS7sZaxNhRiW6ivuoSUdKZnyGTABVk23WnppatuYqHty7uDtWRY';
+const signingSignatureHexFixture =
+  '9b00f3b02e3760092415595548e2bd6532b0223d8ff282d31b6f30e35592b6b91a4c37fb0a6a24cc8b5176cc497e204ab722a4711803121ff51dc5a450cfd10b';
+
+// The packages must not rely on a Node.js `Buffer` global in the browser: a polyfill already
+// present on the page would hide a missing import, so scenarios assert its absence at every step.
+const assertNoGlobalBuffer = (when?: string) => {
+  if ('Buffer' in globalThis) {
+    throw new Error(
+      `Unexpected globalThis.Buffer${when ? ` ${when}` : ''} in browser smoke environment`
+    );
   }
 };
 
 const scenarios: Record<PackageScenarioId, SmokeScenario> = {
   'core-import': async () => {
-    const core = await importPackage<typeof import('@tezos-x/octez.js-core')>('@tezos-x/octez.js-core');
+    const core =
+      await importPackage<typeof import('@tezos-x/octez.js-core')>('@tezos-x/octez.js-core');
 
     return {
       exports: ['ValidationResult', 'InvalidAddressError'],
@@ -115,9 +153,8 @@ const scenarios: Record<PackageScenarioId, SmokeScenario> = {
   },
 
   'utils-behavior': async () => {
-    const { bytesToString, stringToBytes, hex2Bytes } = await importPackage<
-      typeof import('@tezos-x/octez.js-utils')
-    >('@tezos-x/octez.js-utils');
+    const { bytesToString, stringToBytes, hex2Bytes } =
+      await importPackage<typeof import('@tezos-x/octez.js-utils')>('@tezos-x/octez.js-utils');
     const encoded = stringToBytes('octez.js');
 
     return {
@@ -131,7 +168,8 @@ const scenarios: Record<PackageScenarioId, SmokeScenario> = {
   },
 
   'rpc-behavior': async () => {
-    const { RpcClient, OpKind } = await importPackage<typeof import('@tezos-x/octez.js-rpc')>('@tezos-x/octez.js-rpc');
+    const { RpcClient, OpKind } =
+      await importPackage<typeof import('@tezos-x/octez.js-rpc')>('@tezos-x/octez.js-rpc');
     const client = new RpcClient('https://example.invalid');
 
     return {
@@ -144,9 +182,9 @@ const scenarios: Record<PackageScenarioId, SmokeScenario> = {
   },
 
   'michel-codec-behavior': async () => {
-    const { Parser, emitMicheline } = await importPackage<typeof import('@tezos-x/octez.js-michel-codec')>(
-      '@tezos-x/octez.js-michel-codec'
-    );
+    const { Parser, emitMicheline } = await importPackage<
+      typeof import('@tezos-x/octez.js-michel-codec')
+    >('@tezos-x/octez.js-michel-codec');
     const parser = new Parser();
     const parsed = parser.parseMichelineExpression('{ Pair 1 2 }');
 
@@ -178,13 +216,15 @@ const scenarios: Record<PackageScenarioId, SmokeScenario> = {
   },
 
   'local-forging-behavior': async () => {
-    // The package must not rely on a Node.js `Buffer` global in the browser: fail loudly if the
-    // page already provides one, since that would hide a missing `import { Buffer } from 'buffer'`.
-    if (typeof (globalThis as { Buffer?: unknown }).Buffer !== 'undefined') {
-      throw new Error('Invalid smoke setup: a global Buffer exists, which would mask missing imports');
-    }
-
-    const { LocalForger } = await importPackage<typeof import('@tezos-x/octez.js-local-forging')>(
+    assertNoGlobalBuffer();
+    const {
+      LocalForger,
+      Uint8ArrayConsumer,
+      decodeAnnots,
+      encodeAnnots,
+      stringEncoder,
+      valueDecoder,
+    } = await importPackage<typeof import('@tezos-x/octez.js-local-forging')>(
       '@tezos-x/octez.js-local-forging'
     );
     const localForger = new LocalForger();
@@ -192,6 +232,34 @@ const scenarios: Record<PackageScenarioId, SmokeScenario> = {
     // A transaction with a custom entrypoint and a Michelson string exercises the codecs that
     // encode entrypoints, lengths and strings, which are the ones that use Buffer.
     const forgedTransaction = await localForger.forge(localForgerTransaction as any);
+
+    const parsedRollup = await localForger.parse(forged);
+
+    const utf8Forged = await localForger.forge(utf8ForgerOperation as any);
+    if (utf8Forged !== expectedUtf8ForgedBytes) {
+      throw new Error('Forged UTF-8 operation bytes differ from Octez fixture');
+    }
+    const utf8Parsed = await localForger.parse(utf8Forged);
+    if (JSON.stringify(utf8Parsed) !== JSON.stringify(utf8ForgerOperation)) {
+      throw new Error('Parsed UTF-8 operation differs from original operation');
+    }
+
+    const surrogateHex = stringEncoder({ string: String.fromCharCode(0xd800, 0xd801) });
+    const truncatedDecoded = valueDecoder(Uint8ArrayConsumer.fromHexString('0100000002e282'));
+    const bomDecoded = valueDecoder(Uint8ArrayConsumer.fromHexString('0100000004efbbbf41'));
+    const annotsRoundTrip = decodeAnnots(
+      Uint8ArrayConsumer.fromHexString(encodeAnnots(['%ep', ':ty', '\x02\x01']))
+    );
+
+    if (
+      surrogateHex !== '0100000006efbfbdefbfbd' ||
+      JSON.stringify(truncatedDecoded) !== JSON.stringify({ string: '\uFFFD' }) ||
+      JSON.stringify(bomDecoded) !== JSON.stringify({ string: '\uFEFFA' }) ||
+      JSON.stringify(annotsRoundTrip) !== JSON.stringify(['%ep', ':ty', '\x02\x01'])
+    ) {
+      throw new Error('UTF-8 or annotation edge-case behavior changed in browser');
+    }
+    assertNoGlobalBuffer();
 
     return {
       exports: ['LocalForger'],
@@ -203,11 +271,13 @@ const scenarios: Record<PackageScenarioId, SmokeScenario> = {
         // hex of the entrypoint name 'my_entrypoint' and of the Michelson string 'octez'
         containsEntrypoint: forgedTransaction.includes('6d795f656e747279706f696e74'),
         containsString: forgedTransaction.includes('6f6374657a'),
+        parsedRollupKind: parsedRollup.contents[0]?.kind,
+        utf8MatchesFixture: utf8Forged === expectedUtf8ForgedBytes,
       },
     };
   },
 
-  'remote-signer-behavior': async () => {
+  'remote-signer-http-stub-behavior': async () => {
     assertNoGlobalBuffer('before importing remote-signer');
     const { RemoteSigner } = await importPackage<typeof import('@tezos-x/octez.js-remote-signer')>(
       '@tezos-x/octez.js-remote-signer'
@@ -252,7 +322,11 @@ const scenarios: Record<PackageScenarioId, SmokeScenario> = {
       operationBytes + signFixtureSignatureHex,
       'remote-signer sign() with watermark sbytes'
     );
-    assertEqual(postPayloads()[1], signFixtureWatermarkedBytes, 'remote-signer watermarked POST payload');
+    assertEqual(
+      postPayloads()[1],
+      signFixtureWatermarkedBytes,
+      'remote-signer watermarked POST payload'
+    );
 
     return {
       exports: ['RemoteSigner'],
@@ -264,7 +338,9 @@ const scenarios: Record<PackageScenarioId, SmokeScenario> = {
   },
 
   'signer-import': async () => {
-    const signer = await importPackage<typeof import('@tezos-x/octez.js-signer')>('@tezos-x/octez.js-signer');
+    const signer = await importPackage<typeof import('@tezos-x/octez.js-signer')>(
+      '@tezos-x/octez.js-signer'
+    );
 
     return {
       exports: ['InMemorySigner', 'VERSION'],
@@ -276,9 +352,8 @@ const scenarios: Record<PackageScenarioId, SmokeScenario> = {
   },
 
   'octez.js-behavior': async () => {
-    const { MichelsonMap, OpKind, TezosToolkit } = await importPackage<
-      typeof import('@tezos-x/octez.js')
-    >('@tezos-x/octez.js');
+    const { MichelsonMap, OpKind, TezosToolkit } =
+      await importPackage<typeof import('@tezos-x/octez.js')>('@tezos-x/octez.js');
     const tezos = new TezosToolkit('https://example.invalid');
     const map = new MichelsonMap();
 
@@ -293,9 +368,9 @@ const scenarios: Record<PackageScenarioId, SmokeScenario> = {
   },
 
   'tzip16-behavior': async () => {
-    const { DEFAULT_HANDLERS, Tzip16Module } = await importPackage<typeof import('@tezos-x/octez.js-tzip16')>(
-      '@tezos-x/octez.js-tzip16'
-    );
+    const { DEFAULT_HANDLERS, Tzip16Module } = await importPackage<
+      typeof import('@tezos-x/octez.js-tzip16')
+    >('@tezos-x/octez.js-tzip16');
     const module = new Tzip16Module();
 
     return {
@@ -308,7 +383,9 @@ const scenarios: Record<PackageScenarioId, SmokeScenario> = {
   },
 
   'tzip12-behavior': async () => {
-    const { Tzip12Module } = await importPackage<typeof import('@tezos-x/octez.js-tzip12')>('@tezos-x/octez.js-tzip12');
+    const { Tzip12Module } = await importPackage<typeof import('@tezos-x/octez.js-tzip12')>(
+      '@tezos-x/octez.js-tzip12'
+    );
     const module = new Tzip12Module();
 
     return {
@@ -320,9 +397,9 @@ const scenarios: Record<PackageScenarioId, SmokeScenario> = {
   },
 
   'contracts-library-behavior': async () => {
-    const { ContractsLibrary } = await importPackage<typeof import('@tezos-x/octez.js-contracts-library')>(
-      '@tezos-x/octez.js-contracts-library'
-    );
+    const { ContractsLibrary } = await importPackage<
+      typeof import('@tezos-x/octez.js-contracts-library')
+    >('@tezos-x/octez.js-contracts-library');
     const library = new ContractsLibrary();
 
     library.addContract({
@@ -341,7 +418,9 @@ const scenarios: Record<PackageScenarioId, SmokeScenario> = {
   },
 
   'timelock-behavior': async () => {
-    const { Chest } = await importPackage<typeof import('@tezos-x/octez.js-timelock')>('@tezos-x/octez.js-timelock');
+    const { Chest } = await importPackage<typeof import('@tezos-x/octez.js-timelock')>(
+      '@tezos-x/octez.js-timelock'
+    );
     const payload = new TextEncoder().encode('browser-smoke');
     const time = 16;
     const { chest, key } = Chest.newChestAndKey(payload, time);
@@ -357,15 +436,60 @@ const scenarios: Record<PackageScenarioId, SmokeScenario> = {
   },
 
   'dapp-wallet-import': async () => {
+    assertNoGlobalBuffer();
     const beaconWallet = await importPackage<typeof import('@tezos-x/octez.js-dapp-wallet')>(
       '@tezos-x/octez.js-dapp-wallet'
     );
+    const requests: Array<{ payload?: string; signingType?: string }> = [];
+    const wallet = Object.assign(Object.create(beaconWallet.BeaconWallet.prototype), {
+      client: {
+        requestSignPayload: async (request: { payload?: string; signingType?: string }) => {
+          requests.push(request);
+          return {
+            type: 'sign_payload_response',
+            signingType: 'operation',
+            signature: signingSignatureFixture,
+            version: '2',
+            id: 'fixture',
+            senderId: 'fixture',
+          };
+        },
+      },
+    }) as InstanceType<typeof beaconWallet.BeaconWallet>;
+
+    let rejectedRaw = false;
+    try {
+      await wallet.sign(signingBytesFixture.slice(2));
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        error.message.includes('only supports signing operations, not raw')
+      ) {
+        rejectedRaw = true;
+      } else {
+        throw error;
+      }
+    }
+    if (!rejectedRaw || requests.length !== 0) {
+      throw new Error('Expected BeaconWallet.sign() without watermark to reject before sending');
+    }
+    const signature = await wallet.sign(signingBytesFixture.slice(2), new Uint8Array([3]));
+    if (
+      signature !== signingSignatureFixture ||
+      requests.length !== 1 ||
+      requests[0]?.payload !== signingBytesFixture ||
+      requests[0]?.signingType !== 'operation'
+    ) {
+      throw new Error('Unexpected BeaconWallet.sign() result in browser');
+    }
+    assertNoGlobalBuffer();
 
     return {
       exports: ['BeaconWallet', 'BeaconWalletNotInitialized'],
       summary: {
         beaconWalletType: typeof beaconWallet.BeaconWallet,
         errorType: typeof beaconWallet.BeaconWalletNotInitialized,
+        signedOperation: signature === signingSignatureFixture,
       },
     };
   },
@@ -424,18 +548,21 @@ const scenarios: Record<PackageScenarioId, SmokeScenario> = {
   },
 
   'ledger-signer-behavior': async () => {
-    const { DerivationType, LedgerSigner } = await importPackage<typeof import('@tezos-x/octez.js-ledger-signer')>(
-      '@tezos-x/octez.js-ledger-signer'
-    );
+    const { DerivationType, LedgerSigner } = await importPackage<
+      typeof import('@tezos-x/octez.js-ledger-signer')
+    >('@tezos-x/octez.js-ledger-signer');
     const mockTransport = {
       send: async () =>
-        hexToBytes(
-          '21026760ff228c2c16cbca18bb782a106e51c43a131776f5dfad30ecb5d5e43eccbd9000',
-        ),
+        hexToBytes('21026760ff228c2c16cbca18bb782a106e51c43a131776f5dfad30ecb5d5e43eccbd9000'),
       decorateAppAPIMethods: () => undefined,
       setScrambleKey: () => undefined,
     };
-    const signer = new LedgerSigner(mockTransport as any, "44'/1729'/0'/0'", false, DerivationType.ED25519);
+    const signer = new LedgerSigner(
+      mockTransport as any,
+      "44'/1729'/0'/0'",
+      false,
+      DerivationType.ED25519
+    );
     const publicKey = await signer.publicKey();
     const publicKeyHash = await signer.publicKeyHash();
 
@@ -448,22 +575,114 @@ const scenarios: Record<PackageScenarioId, SmokeScenario> = {
     };
   },
 
-  'sapling-import': async () => {
-    const sapling = await importPackage<typeof import('@tezos-x/octez.js-sapling')>('@tezos-x/octez.js-sapling');
-
-    return {
-      exports: ['SaplingToolkit', 'SaplingTransactionViewer', 'initSapling', 'preloadSaplingParams'],
-      summary: {
-        hasSaplingToolkit: typeof sapling.SaplingToolkit === 'function',
-        hasTransactionViewer: typeof sapling.SaplingTransactionViewer === 'function',
-        hasInitSapling: typeof sapling.initSapling === 'function',
-        hasPreloadSaplingParams: typeof sapling.preloadSaplingParams === 'function',
-      },
+  'remote-signer-behavior': async () => {
+    assertNoGlobalBuffer();
+    const { RemoteSigner } = await importPackage<typeof import('@tezos-x/octez.js-remote-signer')>(
+      '@tezos-x/octez.js-remote-signer'
+    );
+    const posts: Array<{ url: string; body: unknown }> = [];
+    const nativeFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (init?.method === 'POST') {
+        if (typeof init.body !== 'string') {
+          throw new Error('Expected JSON string body for RemoteSigner POST');
+        }
+        posts.push({ url, body: JSON.parse(init.body) });
+        return Response.json({ signature: signingSignatureFixture });
+      }
+      return Response.json({
+        public_key: 'edpkuAhkJ81xGyf4PcmRMHLSaQGbDEpkGhNbcjNVnKWKR8kqkgQR3f',
+      });
     };
+    try {
+      const signer = new RemoteSigner(
+        'tz1iD5nmudc4QtfNW14WWaiP7JEDuUHnbXuv',
+        'https://signer.invalid'
+      );
+      const unwatermarked = signingBytesFixture.slice(2);
+      const signed = await signer.sign(unwatermarked, new Uint8Array([3]));
+      if (
+        signed.bytes !== unwatermarked ||
+        signed.sig !== signingSignatureFixture ||
+        signed.sbytes !== unwatermarked + signingSignatureHexFixture ||
+        posts[0]?.url !== 'https://signer.invalid/keys/tz1iD5nmudc4QtfNW14WWaiP7JEDuUHnbXuv' ||
+        posts[0]?.body !== signingBytesFixture
+      ) {
+        throw new Error('Unexpected RemoteSigner.sign() output in browser');
+      }
+      let tamperedRejected = false;
+      try {
+        await signer.sign(unwatermarked + '00', new Uint8Array([3]));
+      } catch (error) {
+        if (error instanceof Error && error.name === 'SignatureVerificationFailedError') {
+          tamperedRejected = true;
+        } else {
+          throw error;
+        }
+      }
+      if (!tamperedRejected) {
+        throw new Error('Expected tampered signature verification to fail');
+      }
+      assertNoGlobalBuffer();
+      return {
+        exports: ['RemoteSigner'],
+        summary: {
+          signedBytesMatch: signed.sbytes === unwatermarked + signingSignatureHexFixture,
+          postCount: posts.length,
+        },
+      };
+    } finally {
+      globalThis.fetch = nativeFetch;
+    }
+  },
+
+  'sapling-import': async () => {
+    assertNoGlobalBuffer();
+    const sapling = await importPackage<typeof import('@tezos-x/octez.js-sapling')>(
+      '@tezos-x/octez.js-sapling'
+    );
+    // @tezos-x/octez.js-sapling's sapling-wasm wrapper installs a Buffer shim on globalThis for @tezos-x/octez.js-sapling-wasm;
+    // remove it temporarily to verify InMemorySpendingKey / decryptKey works without globalThis.Buffer.
+    const installedShim = (globalThis as { Buffer?: unknown }).Buffer;
+    delete (globalThis as { Buffer?: unknown }).Buffer;
+    try {
+      assertNoGlobalBuffer();
+      const spendingKey = new sapling.InMemorySpendingKey(
+        'sask27SLmU9herddHz4qFJBLMjWYMbJF8RtS579w9ej9mfCYK7VUdyCJPHK8AzW9zMsopGZEkYeNjAY7Zz1bkM7CGu8eKLzrjBLTMC5wWJDhxiK91ahA29rhDRsHdJDV2u2jFwb2MNUix8JW7sAkAqYVaJpCehTBPgRQ1KqKwqqUaNmuD8kazd4Q8MCWmgbWs21Yuomdqyi9FLigjRp7oY4m5adaVU19Nj1AHvsMY2tePeU2L'
+      );
+      const encryptedSpendingKey = new sapling.InMemorySpendingKey(
+        'MMXjN99mhomTm1Y5nQt8NfwEKTHWugsLtucX7oWrpsJd99qxGYJWP5aMb3t8zZaoKHQ898bLu9dwpog71bnjiDZfS9J9hWnTLCGm4fAjKKYeRuwTgCRjSdsP9znCPBUpCvyxeEFvUfamA5URrp8c7AaooAkobLW1PjNh2vjHobtiyNVTEtyTUWTLcjdxaiPbQWs3NaWvcb5Qr6z9MHhKrYNBHmsd9HBeRB2rVnvvL7pMc8f8zqyuXtmAuzMhiqPz3B4BRzuc8a2jkkoL14',
+        'test'
+      );
+      assertNoGlobalBuffer();
+
+      return {
+        exports: [
+          'SaplingToolkit',
+          'SaplingTransactionViewer',
+          'initSapling',
+          'preloadSaplingParams',
+        ],
+        summary: {
+          hasSaplingToolkit: typeof sapling.SaplingToolkit === 'function',
+          hasTransactionViewer: typeof sapling.SaplingTransactionViewer === 'function',
+          hasInitSapling: typeof sapling.initSapling === 'function',
+          hasPreloadSaplingParams: typeof sapling.preloadSaplingParams === 'function',
+          hasSpendingKeyInstance: Boolean(spendingKey && encryptedSpendingKey),
+        },
+      };
+    } finally {
+      if (installedShim !== undefined) {
+        (globalThis as { Buffer?: unknown }).Buffer = installedShim;
+      }
+    }
   },
 
   'sapling-preload': async () => {
-    const sapling = await importPackage<typeof import('@tezos-x/octez.js-sapling')>('@tezos-x/octez.js-sapling');
+    const sapling = await importPackage<typeof import('@tezos-x/octez.js-sapling')>(
+      '@tezos-x/octez.js-sapling'
+    );
     const startedAt = performance.now();
 
     await sapling.initSapling({

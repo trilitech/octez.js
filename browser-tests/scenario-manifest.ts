@@ -7,7 +7,7 @@ export type PackageScenarioId =
   | 'michelson-encoder-behavior'
   | 'local-forging-behavior'
   | 'signer-import'
-  | 'remote-signer-behavior'
+  | 'remote-signer-http-stub-behavior'
   | 'octez.js-behavior'
   | 'tzip16-behavior'
   | 'tzip12-behavior'
@@ -17,6 +17,7 @@ export type PackageScenarioId =
   | 'dapp-wallet-sign-behavior'
   | 'wallet-connect-import'
   | 'ledger-signer-behavior'
+  | 'remote-signer-behavior'
   | 'sapling-import'
   | 'sapling-preload';
 
@@ -68,9 +69,10 @@ export const packageScenarios: readonly PackageScenario[] = [
     description: 'imports the signer package in a browser',
   },
   {
-    id: 'remote-signer-behavior',
+    id: 'remote-signer-http-stub-behavior',
     packageName: '@tezos-x/octez.js-remote-signer',
-    description: 'imports remote-signer and signs through a stubbed HTTP backend without a Buffer polyfill',
+    description:
+      'imports remote-signer and signs through a stubbed HTTP backend without a Buffer polyfill',
   },
   {
     id: 'octez.js-behavior',
@@ -116,6 +118,12 @@ export const packageScenarios: readonly PackageScenario[] = [
     id: 'ledger-signer-behavior',
     packageName: '@tezos-x/octez.js-ledger-signer',
     description: 'imports ledger-signer and exercises LedgerSigner byte helpers',
+  },
+  {
+    id: 'remote-signer-behavior',
+    packageName: '@tezos-x/octez.js-remote-signer',
+    description:
+      'imports remote-signer and signs and verifies operation bytes without global Buffer',
   },
   {
     id: 'sapling-import',
