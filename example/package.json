@@ -42,10 +42,8 @@
   "dependencies": {
     "@ledgerhq/hw-transport-node-hid": "^6.33.5",
     "@tezos-x/octez.js-ledger-signer": "^25.1.0-rc.1",
-    "@tezos-x/octez.js-local-forging": "^25.1.0-rc.1",
     "@tezos-x/octez.js-michel-codec": "^25.1.0-rc.1",
     "@tezos-x/octez.js-michelson-encoder": "^25.1.0-rc.1",
-    "@tezos-x/octez.js-rpc": "^25.1.0-rc.1",
     "@tezos-x/octez.js-sapling": "^25.1.0-rc.1",
     "@tezos-x/octez.js-signer": "^25.1.0-rc.1",
     "@tezos-x/octez.js": "^25.1.0-rc.1",

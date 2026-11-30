@@ -8,7 +8,7 @@
 ## Install
 Install the package as follows
 ```
-npm install @tezos-x/octez.js-ledger-signer
+npm install @tezos-x/octez.js-ledger-signer @tezos-x/octez.js
 ```
 
 ## Usage
