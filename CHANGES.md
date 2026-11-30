@@ -118,6 +118,10 @@ Releases up to v25.0.0 are described in the
 - **utils**: `bs58check` 4, which ships its own types; `@types/bs58check` is no longer needed
   (#161).
 - **dapp-wallet**: octez.connect 5.0.5 (was 5.0.4) (#172).
+- **ledger-signer**, **remote-signer**, **timelock**, **local-forging**: unused dependencies removed
+  (`@tezos-x/octez.js` from ledger-signer, remote-signer and timelock; `@tezos-x/octez.js-signer`
+  and `@tezos-x/octez.js-utils` from timelock), and `@tezos-x/octez.js-rpc` moved from a dev
+  dependency to a dependency of local-forging (#177).
 
 ### Internal
 
