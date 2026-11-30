@@ -758,6 +758,8 @@ const refetchedPkh = await Tezos.wallet.pkh({ forceRefetch: true });
 
 `Tezos.wallet.pkh()` and `Tezos.wallet.pk()` cache the values they read from the wallet provider. Installing a wallet provider, with `Tezos.setProvider({ wallet })` or `Tezos.setWalletProvider`, discards that cache, so the next calls read the keys from the new provider. A read that was already in progress when the provider changed completes with the previous provider and does not fill the new cache.
 
+When the user switches to another account in the same wallet, the provider stays the same: call `pkh({ forceRefetch: true })` (or `pk({ forceRefetch: true })`) to read the new account. There is no need to install the wallet provider again.
+
 The Wallet instance also provides two methods to deal with delegate things on Tezos: the `registerDelegate` method takes the current address and registers it as a new delegate:
 
 ```js
