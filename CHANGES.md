@@ -132,6 +132,9 @@ Releases up to v25.0.0 are described in the
   `key_hash` types (#177).
 - **utils**: `getTezosOperationHash` rejects a non-string argument with `InvalidHexStringError`
   instead of a `TypeError` (#177).
+- **octez.js**: installing a wallet provider (`setProvider({ wallet })` or `setWalletProvider`)
+  discards the cached public key hash and public key of `Tezos.wallet`, so they are read from the
+  new provider; reads already in flight keep the previous cache (#177).
 
 ### Dependencies
 
