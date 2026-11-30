@@ -75,6 +75,11 @@ function toBinaryMicheline(
  * const call = buildEvmToMichelsonCall({ kind: 'transfer', destination: 'tz1…', amount: 1000n });
  * await walletClient.sendTransaction({ to: call.to, data: call.data, value: call.value, gas: call.gasLimit });
  * ```
+ *
+ * @deprecated Use the export of the same name in `@tezos-x/octez.js-tezosx` instead. That
+ * package is not a drop-in replacement: its error classes are distinct, its types differ and
+ * its validation is stricter. The Tezos X helpers of `@tezos-x/octez.js-utils` will be removed
+ * in a future major release.
  */
 export function buildEvmToMichelsonCall(intent: EvmToMichelsonIntent): PrecompileCall {
   switch (intent.kind) {

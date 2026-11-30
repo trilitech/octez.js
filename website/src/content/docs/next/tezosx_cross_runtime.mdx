@@ -17,7 +17,7 @@ The optional `@tezos-x/octez.js-tezosx` package provides helpers that wrap an op
 npm i --save @tezos-x/octez.js-tezosx
 ```
 
-The same helpers are also exported by `@tezos-x/octez.js-utils`. The [API reference](https://octez-js.tezos.com/typedoc/modules/_tezos-x_octez.js-tezosx.html) lists every function and type of the package.
+Older copies of these helpers are still exported by `@tezos-x/octez.js-utils`, but they are deprecated there and will be removed in a future major release: import them from `@tezos-x/octez.js-tezosx`. The deprecated copies do not make the checks described in [Offline validation and its limits](#offline-validation-and-its-limits). The helpers that compute the hashes of cross-runtime operations, `getEthereumTransactionHash` and `getTezosOperationHash`, are not deprecated: they stay in `@tezos-x/octez.js-utils` (see [Operation hashes](#operation-hashes)). The [API reference](https://octez-js.tezos.com/typedoc/modules/_tezos-x_octez.js-tezosx.html) lists every function and type of the package.
 
 The examples below use previewnet: see [Support for Tezos X](tezosx_support#networks) for the endpoints of the other networks.
 
@@ -94,7 +94,7 @@ The `parameter` of a `call-michelson` is either binary Micheline (hex, without t
 
 ## Offline validation and its limits
 
-The builders check what they can without a node, and reject a call that the pinned kernel would refuse:
+The builders of `@tezos-x/octez.js-tezosx` check what they can without a node, and reject a call that the pinned kernel would refuse. The deprecated copies in `@tezos-x/octez.js-utils` do not make these checks: for example, they accept a `tz5` destination or an entrypoint name starting with `.` or `@`, and `toTransferParams` does not validate the gateway call.
 
 - a `transfer` goes to a `tz1` to `tz4` account or a `KT1` contract; a `tz5` destination is rejected. The builders accept `tz4` because the pinned kernel can decode it, but `tz4` accounts can't be used on Tezos X yet (see [Support for Tezos X](tezosx_support#differences-between-tezos-x-and-tezos-layer-1));
 - an entrypoint name starts with an ASCII letter, digit or underscore, may also contain `.`, `%` and `@`, and has at most 31 characters;

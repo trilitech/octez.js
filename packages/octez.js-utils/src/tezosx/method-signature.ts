@@ -5,6 +5,11 @@ import { InvalidMethodSignatureError, SelectorMismatchError, UnknownSelectorErro
 /**
  * ABI signatures of common EVM methods, indexed by selector. Used to resolve the
  * method of a `call_evm` when no `methodSignature` is given.
+ *
+ * @deprecated Use the export of the same name in `@tezos-x/octez.js-tezosx` instead. That
+ * package is not a drop-in replacement: its error classes are distinct, its types differ and
+ * its validation is stricter. The Tezos X helpers of `@tezos-x/octez.js-utils` will be removed
+ * in a future major release.
  */
 export const DEFAULT_KNOWN_SIGNATURES: Readonly<Record<string, string>> = {
   a1544fc3: 'callMichelson(string,string,bytes)',

@@ -9,6 +9,11 @@ const AMOUNT_STRING_RE = /^(\d+|0x[0-9a-fA-F]+)$/;
  * Convert an amount to a non-negative bigint, typed as an {@link Amount}.
  *
  * @throws `InvalidAmountError` if `amount` is not a non-negative integer
+ *
+ * @deprecated Use the export of the same name in `@tezos-x/octez.js-tezosx` instead. That
+ * package is not a drop-in replacement: its error classes are distinct, its types differ and
+ * its validation is stricter. The Tezos X helpers of `@tezos-x/octez.js-utils` will be removed
+ * in a future major release.
  */
 export function parseAmount(amount: AmountLike): Amount {
   let value: bigint;
@@ -38,6 +43,11 @@ const MAX_MUTEZ = BigInt('9223372036854775807');
  * @throws {@link SubMutezPrecisionError} if `wei` is not a whole number of mutez
  * @throws `InvalidAmountError` if `wei` is worth more than 2^63 - 1 mutez, the Michelson
  * mutez bound
+ *
+ * @deprecated Use the export of the same name in `@tezos-x/octez.js-tezosx` instead. That
+ * package is not a drop-in replacement: its error classes are distinct, its types differ and
+ * its validation is stricter. The Tezos X helpers of `@tezos-x/octez.js-utils` will be removed
+ * in a future major release.
  */
 export function weiToMutezExact(wei: Amount): Amount {
   const remainder = wei % WEI_PER_MUTEZ;

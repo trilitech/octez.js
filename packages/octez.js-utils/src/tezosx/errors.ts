@@ -3,6 +3,11 @@ import { OctezJsError, ParameterValidationError } from '@tezos-x/octez.js-core';
 /**
  *  @category Error
  *  Error that indicates a wei amount that cannot be converted to mutez without loss
+ *
+ * @deprecated Use the export of the same name in `@tezos-x/octez.js-tezosx` instead. That
+ * package is not a drop-in replacement: its error classes are distinct, its types differ and
+ * its validation is stricter. The Tezos X helpers of `@tezos-x/octez.js-utils` will be removed
+ * in a future major release.
  */
 export class SubMutezPrecisionError extends ParameterValidationError {
   constructor(
@@ -20,6 +25,11 @@ export class SubMutezPrecisionError extends ParameterValidationError {
 /**
  *  @category Error
  *  Error that indicates a string that is not a valid ABI function signature
+ *
+ * @deprecated Use the export of the same name in `@tezos-x/octez.js-tezosx` instead. That
+ * package is not a drop-in replacement: its error classes are distinct, its types differ and
+ * its validation is stricter. The Tezos X helpers of `@tezos-x/octez.js-utils` will be removed
+ * in a future major release.
  */
 export class InvalidMethodSignatureError extends ParameterValidationError {
   constructor(public readonly methodSignature: string) {
@@ -31,6 +41,11 @@ export class InvalidMethodSignatureError extends ParameterValidationError {
 /**
  *  @category Error
  *  Error that indicates a function selector with no known ABI signature
+ *
+ * @deprecated Use the export of the same name in `@tezos-x/octez.js-tezosx` instead. That
+ * package is not a drop-in replacement: its error classes are distinct, its types differ and
+ * its validation is stricter. The Tezos X helpers of `@tezos-x/octez.js-utils` will be removed
+ * in a future major release.
  */
 export class UnknownSelectorError extends ParameterValidationError {
   constructor(public readonly selector: string) {
@@ -45,6 +60,11 @@ export class UnknownSelectorError extends ParameterValidationError {
 /**
  *  @category Error
  *  Error that indicates an ABI signature that does not match the calldata selector
+ *
+ * @deprecated Use the export of the same name in `@tezos-x/octez.js-tezosx` instead. That
+ * package is not a drop-in replacement: its error classes are distinct, its types differ and
+ * its validation is stricter. The Tezos X helpers of `@tezos-x/octez.js-utils` will be removed
+ * in a future major release.
  */
 export class SelectorMismatchError extends ParameterValidationError {
   constructor(
@@ -59,6 +79,11 @@ export class SelectorMismatchError extends ParameterValidationError {
 /**
  *  @category Error
  *  Error that indicates an invalid EVM address
+ *
+ * @deprecated Use the export of the same name in `@tezos-x/octez.js-tezosx` instead. That
+ * package is not a drop-in replacement: its error classes are distinct, its types differ and
+ * its validation is stricter. The Tezos X helpers of `@tezos-x/octez.js-utils` will be removed
+ * in a future major release.
  */
 export class InvalidEvmAddressError extends ParameterValidationError {
   constructor(public readonly address: string) {
@@ -70,6 +95,11 @@ export class InvalidEvmAddressError extends ParameterValidationError {
 /**
  *  @category Error
  *  Error that indicates a method signature given without the calldata of the call
+ *
+ * @deprecated Use the export of the same name in `@tezos-x/octez.js-tezosx` instead. That
+ * package is not a drop-in replacement: its error classes are distinct, its types differ and
+ * its validation is stricter. The Tezos X helpers of `@tezos-x/octez.js-utils` will be removed
+ * in a future major release.
  */
 export class MissingCalldataError extends ParameterValidationError {
   constructor(public readonly methodSignature: string) {
@@ -84,6 +114,11 @@ export class MissingCalldataError extends ParameterValidationError {
 /**
  *  @category Error
  *  Error that indicates a mutez amount that does not fit in a JavaScript number
+ *
+ * @deprecated Use the export of the same name in `@tezos-x/octez.js-tezosx` instead. That
+ * package is not a drop-in replacement: its error classes are distinct, its types differ and
+ * its validation is stricter. The Tezos X helpers of `@tezos-x/octez.js-utils` will be removed
+ * in a future major release.
  */
 export class UnsafeMutezAmountError extends ParameterValidationError {
   constructor(public readonly mutezAmount: bigint) {
@@ -95,6 +130,11 @@ export class UnsafeMutezAmountError extends ParameterValidationError {
 /**
  *  @category Error
  *  Error that indicates an invalid Michelson entrypoint name
+ *
+ * @deprecated Use the export of the same name in `@tezos-x/octez.js-tezosx` instead. That
+ * package is not a drop-in replacement: its error classes are distinct, its types differ and
+ * its validation is stricter. The Tezos X helpers of `@tezos-x/octez.js-utils` will be removed
+ * in a future major release.
  */
 export class InvalidEntrypointNameError extends ParameterValidationError {
   constructor(public readonly entrypoint: string) {
@@ -106,6 +146,11 @@ export class InvalidEntrypointNameError extends ParameterValidationError {
 /**
  *  @category Error
  *  Error that indicates a cross-runtime intent that cannot be built
+ *
+ * @deprecated Use the export of the same name in `@tezos-x/octez.js-tezosx` instead. That
+ * package is not a drop-in replacement: its error classes are distinct, its types differ and
+ * its validation is stricter. The Tezos X helpers of `@tezos-x/octez.js-utils` will be removed
+ * in a future major release.
  */
 export class UnsupportedCrossRuntimeIntentError extends OctezJsError {
   constructor(public readonly kind: string) {

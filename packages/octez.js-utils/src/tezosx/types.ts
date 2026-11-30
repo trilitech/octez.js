@@ -1,6 +1,11 @@
 /**
  * JSON Micheline expression. Structurally identical to the `MichelsonV1Expression`
  * type of `@tezos-x/octez.js-rpc`, so values of either type can be used for the other.
+ *
+ * @deprecated Use the export of the same name in `@tezos-x/octez.js-tezosx` instead. That
+ * package is not a drop-in replacement: its error classes are distinct, its types differ and
+ * its validation is stricter. The Tezos X helpers of `@tezos-x/octez.js-utils` will be removed
+ * in a future major release.
  */
 export type MichelineExpression =
   | { int?: string; string?: string; bytes?: string }
@@ -9,6 +14,11 @@ export type MichelineExpression =
 
 /**
  * Amount given as a bigint, a safe integer number or a decimal / 0x-prefixed hex string.
+ *
+ * @deprecated Use the export of the same name in `@tezos-x/octez.js-tezosx` instead. That
+ * package is not a drop-in replacement: its error classes are distinct, its types differ and
+ * its validation is stricter. The Tezos X helpers of `@tezos-x/octez.js-utils` will be removed
+ * in a future major release.
  */
 export type AmountLike = bigint | number | string;
 
@@ -18,11 +28,21 @@ declare const amountBrand: unique symbol;
  * Non-negative integer amount. Only {@link parseAmount} produces one, so functions
  * taking an `Amount` do not have to check its sign again. It is a plain bigint at
  * runtime.
+ *
+ * @deprecated Use the export of the same name in `@tezos-x/octez.js-tezosx` instead. That
+ * package is not a drop-in replacement: its error classes are distinct, its types differ and
+ * its validation is stricter. The Tezos X helpers of `@tezos-x/octez.js-utils` will be removed
+ * in a future major release.
  */
 export type Amount = bigint & { readonly [amountBrand]: true };
 
 /**
  * A Michelson → EVM call: a contract call to the NAC gateway on the Michelson runtime.
+ *
+ * @deprecated Use the export of the same name in `@tezos-x/octez.js-tezosx` instead. That
+ * package is not a drop-in replacement: its error classes are distinct, its types differ and
+ * its validation is stricter. The Tezos X helpers of `@tezos-x/octez.js-utils` will be removed
+ * in a future major release.
  */
 export interface GatewayCall {
   direction: 'michelson-to-evm';
@@ -43,6 +63,11 @@ export interface GatewayCall {
 
 /**
  * An EVM transaction to wrap into a Michelson → EVM call.
+ *
+ * @deprecated Use the export of the same name in `@tezos-x/octez.js-tezosx` instead. That
+ * package is not a drop-in replacement: its error classes are distinct, its types differ and
+ * its validation is stricter. The Tezos X helpers of `@tezos-x/octez.js-utils` will be removed
+ * in a future major release.
  */
 export interface EvmTransactionRequest {
   /** Destination EVM address (0x-prefixed, 20 bytes, EIP-55 checksummed if mixed-case) */
@@ -63,6 +88,12 @@ export interface EvmTransactionRequest {
   methodSignature?: string;
 }
 
+/**
+ * @deprecated Use the export of the same name in `@tezos-x/octez.js-tezosx` instead. That
+ * package is not a drop-in replacement: its error classes are distinct, its types differ and
+ * its validation is stricter. The Tezos X helpers of `@tezos-x/octez.js-utils` will be removed
+ * in a future major release.
+ */
 export interface BuildMichelsonToEvmCallOptions {
   /** Address of the NAC gateway contract. Defaults to {@link NAC_GATEWAY} */
   gatewayAddress?: string;
@@ -82,6 +113,11 @@ export interface BuildMichelsonToEvmCallOptions {
 /**
  * Transfer parameters for a gateway call, compatible with the `TransferParams` of
  * `@tezos-x/octez.js` (`Tezos.contract.transfer` / `Tezos.wallet.transfer`).
+ *
+ * @deprecated Use the export of the same name in `@tezos-x/octez.js-tezosx` instead. That
+ * package is not a drop-in replacement: its error classes are distinct, its types differ and
+ * its validation is stricter. The Tezos X helpers of `@tezos-x/octez.js-utils` will be removed
+ * in a future major release.
  */
 export interface GatewayTransferParams {
   to: string;
@@ -96,6 +132,11 @@ export interface GatewayTransferParams {
 /**
  * An EVM → Michelson call: an unsigned EVM transaction to the NAC precompile, to be
  * completed (nonce, chain id, fees), signed and sent with an EVM library.
+ *
+ * @deprecated Use the export of the same name in `@tezos-x/octez.js-tezosx` instead. That
+ * package is not a drop-in replacement: its error classes are distinct, its types differ and
+ * its validation is stricter. The Tezos X helpers of `@tezos-x/octez.js-utils` will be removed
+ * in a future major release.
  */
 export interface PrecompileCall {
   direction: 'evm-to-michelson';
@@ -107,12 +148,29 @@ export interface PrecompileCall {
   gasLimit: bigint;
 }
 
+/**
+ * @deprecated Use the export of the same name in `@tezos-x/octez.js-tezosx` instead. That
+ * package is not a drop-in replacement: its error classes are distinct, its types differ and
+ * its validation is stricter. The Tezos X helpers of `@tezos-x/octez.js-utils` will be removed
+ * in a future major release.
+ */
 export type CrossRuntimeCall = GatewayCall | PrecompileCall;
 
+/**
+ * @deprecated Use the export of the same name in `@tezos-x/octez.js-tezosx` instead. That
+ * package is not a drop-in replacement: its error classes are distinct, its types differ and
+ * its validation is stricter. The Tezos X helpers of `@tezos-x/octez.js-utils` will be removed
+ * in a future major release.
+ */
 export type CrossRuntimeDirection = CrossRuntimeCall['direction'];
 
 /**
  * A Michelson runtime operation to wrap into an EVM → Michelson call.
+ *
+ * @deprecated Use the export of the same name in `@tezos-x/octez.js-tezosx` instead. That
+ * package is not a drop-in replacement: its error classes are distinct, its types differ and
+ * its validation is stricter. The Tezos X helpers of `@tezos-x/octez.js-utils` will be removed
+ * in a future major release.
  */
 export type EvmToMichelsonIntent =
   | {
