@@ -130,6 +130,8 @@ Releases up to v25.0.0 are described in the
   (#177).
 - **michel-codec**: `assertDataValid` accepts tz4 addresses and key hashes for the `address` and
   `key_hash` types (#177).
+- **utils**: `getTezosOperationHash` rejects a non-string argument with `InvalidHexStringError`
+  instead of a `TypeError` (#177).
 
 ### Dependencies
 
@@ -165,6 +167,8 @@ Releases up to v25.0.0 are described in the
 - CI: the release workflow opens its post-release sync PR against the branch it was dispatched
   from (`master` or a release branch), not against `main`, which this repository does not have
   (#177).
+- CI: the synthetic-hash helpers of utils are checked as installed packages (CommonJS, native ESM,
+  declarations, Chromium bundle) against pinned kernel vectors (#177).
 
 ## v25.0.1 (2026-11-13)
 
