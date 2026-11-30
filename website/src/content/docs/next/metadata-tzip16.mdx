@@ -88,7 +88,9 @@ All other methods of the `ContractAbstraction` class can be called as usual on t
 
 ## Get the metadata
 
-The `getMetadata` method returns an object which contains the URI, the metadata in JSON format, an optional SHA256 hash of the metadata and an optional integrity check result.
+The `getMetadata` method returns an object which contains the URI, the metadata in JSON format, the SHA-256 hash of the raw metadata (`sha256Hash`) and an integrity check result (`integrityCheckResult`). `integrityCheckResult` is `true` when the metadata was checked against a `sha256://` hash in its URI, or when the handler verified the content itself, as the IPFS handler does against the CID. It is `undefined` otherwise. A custom handler that verifies the content it returns can declare it with `integrityVerified = true`.
+
+The result is cached on the contract abstraction: later calls to `getMetadata()`, `metadataViews()` and the `metadata*()` accessors reuse it without fetching the metadata again.
 
 A sequence diagram can be found [here](./tzip16-sequence-diagram#get-the-metadata).
 
