@@ -142,6 +142,9 @@ Releases up to v25.0.0 are described in the
 - Fix some remaining places in the README and docs to emphasize the separation between Taquito and octez.js, so that ECAD Labs is still credited for their work (#TODO).
 - Backport of Taquito `a7694e10..4fcdb541` (up to v25.2.0-rc0), one commit per upstream commit
   (#177).
+- CI: the release workflow opens its post-release sync PR against the branch it was dispatched
+  from (`master` or a release branch), not against `main`, which this repository does not have
+  (#177).
 
 ## v25.0.1 (2026-11-13)
 
