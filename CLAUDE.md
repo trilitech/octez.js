@@ -205,6 +205,34 @@ values below even if upstream's diff says otherwise, and say so in the commit bo
   `@noble/hashes/sha256$` to the root `node_modules/@noble/hashes/esm/sha256.js` (`d408b9a8d`).
   The bundles are byte-identical without it, and the path breaks once v2 is hoisted at the root.
   Don't port it back.
+- **Beacon 4.9 is not ported** (batch 3, maintainer decision D1): the `@ecadlabs/beacon-*`
+  4.9.0-ecad bumps and the Beacon SDK re-exports of `@taquito/beacon-wallet` (`157211d5b`,
+  `a3f2ccf8b`, `fc0aeb670`, `452b6b2d4`, `6d562bc51`, `898df9bbc`, `07ea41f23`, and the next
+  ones, `c41fedced`, `cbbe0cade`) are skipped until octez.connect provides the APIs. octez.connect
+  ships a shared default WalletConnect `projectId` on purpose: don't port Taquito's text that
+  calls the built-in `projectId` deprecated or a breach of the Reown terms.
+- **`@tezos-x/octez.js-wallet-connect` is kept** although Taquito removed its package
+  (`3db48f7d8`, D2). Keep its rows and entries (README catalog, `tsconfig.base.json`,
+  `typedoc.json`, `tsconfig.typecheck-tests.json`, browser scenarios) when upstream lists change,
+  and give it the same tooling bumps as the other packages (it moved to ESLint 10 with `2a255a3dd`).
+- **Sapling stays on `Buffer`**: `638f9ca46` (native bytes) is skipped until
+  `@tezos-x/sapling-wasm` returns `Uint8Array` like `@taquito/sapling-wasm` 0.3.0 (D4). Later
+  upstream Sapling tests written for `Uint8Array` need a Buffer-based port, as for `c57e660c0`
+  and `80d22c4f1` (taken from our release-branch ports).
+- **Tezos X** (D3): `@tezos-x/octez.js-tezosx` ports Taquito's tezosx package, and the helpers
+  of `utils/tezosx` are deprecated, not removed. Until they are removed, utils keeps `viem` and
+  michel-codec, so the tezosx `package.spec.ts` and consumer checks don't assert that utils lacks
+  them. The tezosx `package.json` metadata (repository, homepage, maintainers), `version.ts`
+  and `@module` header are ours. The synthetic-hash helpers of utils are our original
+  (`257d8e3be`, #113): keep them when upstream changes its adaptation, and port its tests only.
+- **Taquito release syncs are skipped** (`chore: sync repo … after vX release`): our version
+  follows the Octez node.
+- **Rebranded test data stays rebranded**: when an upstream test hashes its `Taquito
+  <https://taquito.io/>` metadata, keep ours (`octez.js <https://octez.js.io/>`) and recompute
+  the expected hash. Data whose bytes are fixed by an external fixture (for example
+  `'taquito 🐙 café'` in forging tests) stays as upstream.
+- **Consumer scripts read npm ≥ 12 `pack --json` output** (an object, not an array); keep this
+  when upstream adds a script that parses it.
 - When you port such a commit minus a divergent line, record it with `Upstream-Commit` for the
   ported part, and state the left-out line in the body. If nothing else is ported, use
   `Upstream-Skipped`.
@@ -239,6 +267,10 @@ branch `main`, but the repo default branch is `master` — it will never trigger
 - Don't bump package versions to match Taquito's version line.
 - Flag, don't silently resolve, any inconsistency you find between this repo and Taquito that
   touches licensing, attribution, or the `NOTICE` file — those are legal/compliance-sensitive.
+- **Account terminology in documentation.** In docs (website pages, READMEs, `CHANGES.md`,
+  TypeDoc comments), write "user account" instead of "implicit account", and "smart contract"
+  (or "smart contract account") instead of "originated account". This also applies to text
+  ported from Taquito: reword it when porting.
 - **Changelog.** A change users can notice (API, behaviour, breaking change, published
   dependency) adds a line under **Unreleased** in `CHANGES.md`, in its section, in the same PR.
   Notable CI, test and tooling changes may go under **Internal**. Don't edit
