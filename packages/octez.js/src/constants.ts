@@ -52,6 +52,7 @@ export enum Protocols {
   PtSeouLou = 'PtSeouLouXkxhg39oWzjxDWaCydNfR3RxCUrNe4Q9Ro8BTehcbh',
   PtTALLiNt = 'PtTALLiNtPec7mE7yY4m3k26J8Qukef3E3ehzhfXgFZKGtDdAXu',
   PsUshuai = 'PsUshuai9QapM5TGj1JpuVGkdxz5GykdnEvS6Rh8SUVrARvZLCY',
+  PtUSHuaiA = 'PtUSHuaiA2pg9vB3Lruk6qkuvu55J41qxECxUuNRXj3HDFmykQy',
   ProtoALpha = 'ProtoALphaALphaALphaALphaALphaALphaALphaALphaDdp3zK',
 }
 
@@ -77,6 +78,7 @@ export const protocols = {
   '023': [Protocols.PtSeouLou],
   '024': [Protocols.PtTALLiNt],
   '025': [Protocols.PsUshuai],
+  '026': [Protocols.PtUSHuaiA],
 };
 
 // Chain ids of Tezos networks. Only MAINNET, SHADOWNET and USHUAIANET are live;

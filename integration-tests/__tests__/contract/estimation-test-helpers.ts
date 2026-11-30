@@ -147,12 +147,20 @@ export const resolveProtocol = (protocols: ProtocolsResponse): Protocols => {
  * against recorded snapshots — those come from the live gas/storage
  * simulation, not the mempool filter, and are genuine regression signals.
  */
+// Ushuaia2 (026) is an emergency security UAU on top of Ushuaia (025) with
+// unchanged gas costs for standard operations; fall back to 025 baselines
+// unless explicit 026 snapshots are recorded.
+const PROTOCOL_BASELINE_FALLBACK: Partial<Record<Protocols, Protocols>> = {
+  [Protocols.PtUSHuaiA]: Protocols.PsUshuai,
+};
+
 export const expectEstimate = (
   estimate: EstimateLike & { opSize: number | string },
   protocol: Protocols,
   baselines: Partial<Record<Protocols, EstimateSnapshot[]>>
 ) => {
-  const snapshots = baselines[protocol];
+  const fallback = PROTOCOL_BASELINE_FALLBACK[protocol];
+  const snapshots = baselines[protocol] ?? (fallback ? baselines[fallback] : undefined);
   if (!snapshots || snapshots.length === 0) {
     throw new Error(
       `No estimate baseline recorded for protocol ${protocol}. Run against the live network and record the observed values.`
