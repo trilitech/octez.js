@@ -272,6 +272,20 @@ When an operation of one Tezos X runtime calls into the other one, deposits incl
 - `getEthereumTransactionHash` takes the hash of a Michelson operation (`o…`) and returns the hash of the Ethereum transaction that mirrors it in the EVM runtime: `keccak256("evm" || operation hash)`. This is the hash under which the EVM node serves the transaction, for example with `eth_getTransactionByHash`.
 - `getTezosOperationHash` takes the hash of an Ethereum transaction (32 bytes in hex, with or without `0x`) and returns the hash of the Michelson operation that mirrors it in the Michelson runtime: `blake2b256("michelson" || transaction hash)`, in base58. This is the hash under which the Tezos RPC serves the operation.
 
+```js
+import { getEthereumTransactionHash, getTezosOperationHash } from '@tezos-x/octez.js-utils';
+
+// Hash of the Ethereum transaction mirroring a Michelson operation
+getEthereumTransactionHash('onef1shcAkeuHdHJGckAYjbuzZSg4ZGPMyGxrc1L5RadvNJNNmM');
+// '0x5e0287136dd2a96e55aad495edcc329afc57df76e896e29c42e1f80d9da7deb4'
+
+// Hash of the Michelson operation mirroring an Ethereum transaction
+getTezosOperationHash('0x0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20');
+// 'oon3NRVSUVJUDwBSfeMcXYFVU1GgFghM4ciDQsP8kuvpGrmj4kG'
+```
+
+These inputs are the kernel's own test vector: the parent hash is the 32 bytes `0x01` to `0x20`, written as an operation hash in the first call and as a transaction hash in the second.
+
 Both are computed offline, without any request to a node. `getEthereumTransactionHash` throws a `ParameterValidationError` on anything but an operation hash, and `getTezosOperationHash` throws an `InvalidHexStringError` on anything but a 32-byte hex string.
 
 The derivation follows the kernel's `tezosx-journal`: the tests of `@tezos-x/octez.js-utils` check both functions against the kernel's golden vectors, and against vectors computed independently with other tools.
