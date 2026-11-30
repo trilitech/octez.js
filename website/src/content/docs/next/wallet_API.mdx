@@ -170,12 +170,14 @@ for account switching.
 ### Subscribing to events
 
 While your dApp is connected to the wallet, different events can happen on the wallet side. A reactive dApp can subscribe to these events and update the UI to create a good user experience.
-The different types of events are defined in the type `BeaconEvent` that can be imported from `"@airgap/beacon-sdk"`. Some of the events are: `ACTIVE_ACCOUNT_SET`, `PAIR_SUCCESS`, `SIGN_REQUEST_SUCCESS`.
+The different types of events are defined in the type `BeaconEvent` that can be imported from `"@tezos-x/octez.js-dapp-wallet"`. Some of the events are: `ACTIVE_ACCOUNT_SET`, `PAIR_SUCCESS`, `SIGN_REQUEST_SUCCESS`.
 To see all possible events, please check out the [BeaconEvent in Beacon SDK documentation](https://typedocs.walletbeacon.io/enums/beaconevent.html).
 
 You can subscribe to any of these events as follows:
 
 ```ts
+import { BeaconEvent } from "@tezos-x/octez.js-dapp-wallet";
+
 await wallet.client.subscribeToEvent(BeaconEvent.ACTIVE_ACCOUNT_SET, (data) => {
   // logic to update the active account in your dApp's UI
   console.log(data.address);
@@ -758,7 +760,15 @@ const refetchedPkh = await Tezos.wallet.pkh({ forceRefetch: true });
 
 `Tezos.wallet.pkh()` and `Tezos.wallet.pk()` cache the values they read from the wallet provider. Installing a wallet provider, with `Tezos.setProvider({ wallet })` or `Tezos.setWalletProvider`, discards that cache, so the next calls read the keys from the new provider. A read that was already in progress when the provider changed completes with the previous provider and does not fill the new cache.
 
-When the user switches to another account in the same wallet, the provider stays the same: call `pkh({ forceRefetch: true })` (or `pk({ forceRefetch: true })`) to read the new account. There is no need to install the wallet provider again.
+When the user switches to another account in the same wallet, the provider stays the same: call `pkh({ forceRefetch: true })` (or `pk({ forceRefetch: true })`) to read the new account. There is no need to install the wallet provider again. For example, with the `BeaconWallet`, refresh the cached account when the wallet reports a new active account (see [Subscribing to events](#subscribing-to-events)):
+
+```ts
+await wallet.client.subscribeToEvent(BeaconEvent.ACTIVE_ACCOUNT_SET, async () => {
+  const pkh = await Tezos.wallet.pkh({ forceRefetch: true });
+  // update the account shown in your dApp's UI
+  console.log(pkh);
+});
+```
 
 The Wallet instance also provides two methods to deal with delegate things on Tezos: the `registerDelegate` method takes the current address and registers it as a new delegate:
 
