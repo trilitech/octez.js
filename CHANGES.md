@@ -37,6 +37,8 @@ Releases up to v25.0.0 are described in the
 
 ### Features
 
+- **octez.js**, **local-forging**, **michel-codec**: support protocol 026 Ushuaia2 (`PtUSHuaiA`),
+  which is now the default protocol for local forging and Michelson validation (#181).
 - **octez.js**: wallet API support for smart rollup operations: `smartRollupOriginate`,
   `smartRollupAddMessages` and `smartRollupExecuteOutboxMessage` on `Tezos.wallet`, the matching
   `withSmartRollup*` methods on wallet batches, and `rollupAddress()` on the origination operation
