@@ -51,3 +51,23 @@ See the top-level [https://github.com/trilitech/octez.js](https://github.com/tri
 ## Disclaimer
 
 THIS SOFTWARE IS PROVIDED "AS IS" AND ANY EXPRESSED OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+## WalletConnect Project ID
+
+octez.connect enables WalletConnect by default with a shared ecosystem `projectId`, so wallets
+that connect through WalletConnect work without registering anything. To use your own, register a
+`projectId` at [Reown Cloud](https://dashboard.reown.com/), configure your allowed origins list,
+and pass it in `BeaconWallet` options (in web dApps, typically via a build-time environment
+variable such as `VITE_*` or `NEXT_PUBLIC_*`):
+
+```ts
+const wallet = new BeaconWallet({
+  name: 'MyAwesomeDapp',
+  walletConnectOptions: {
+    projectId: import.meta.env.VITE_REOWN_PROJECT_ID,
+  },
+});
+```
+
+A `projectId` is a public client identifier (not a secret), with access control enforced through
+your Reown Cloud domain allowlist. To turn WalletConnect off, pass `disableWalletConnect: true`.
