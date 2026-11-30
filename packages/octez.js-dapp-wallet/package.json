@@ -82,8 +82,7 @@
     "@types/chrome": "0.1.40",
     "@tezos-x/octez.js-core": "^25.1.0-rc.1",
     "@tezos-x/octez.js": "^25.1.0-rc.1",
-    "@tezos-x/octez.js-utils": "^25.1.0-rc.1",
-    "util": "^0.12.5"
+    "@tezos-x/octez.js-utils": "^25.1.0-rc.1"
   },
   "devDependencies": {
     "@tezos-x/octez.connect-transport-postmessage": "5.0.5",

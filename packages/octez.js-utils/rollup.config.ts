@@ -21,7 +21,6 @@ export default {
         buffer: "buffer",
         bs58check: "bs58check",
         "bignumber.js": "BigNumber",
-        "typedarray-to-buffer": "toBuffer",
         "@tezos-x/octez.js-core": "core",
         "@tezos-x/octez.js-michel-codec": "michelCodec",
         viem: "viem",
@@ -35,7 +34,6 @@ export default {
   ],
   // Indicate here external modules you don't wanna include in your bundle (i.e.: 'lodash')
   external: [
-    'typedarray-to-buffer',
     'bs58check',
     '@tezos-x/octez.js-core',
     '@tezos-x/octez.js-michel-codec',
