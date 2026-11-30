@@ -29,7 +29,7 @@ CONFIGS().forEach(({ lib, rpc, setup, networkName }) => {
                        DIG 2 ;
                        CONS ;
                        PAIR }
-                     { DROP ; NIL operation ; PAIR } } }}`,
+                     { DROP ; NIL operation ; PAIR } } }`,
           init: 'Unit',
         });
 
