@@ -177,6 +177,9 @@ Releases up to v25.0.0 are described in the
 - **local-forging**: parsing reads BLS proofs of possession and the proposals of a `proposals`
   operation within their length prefixes, and rejects a proof whose length is not that of a BLS
   signature (#177).
+- **signer**: deriving a secp256k1 or P-256 key from a mnemonic keeps the leading zero bytes of the
+  secret key, so the exported key is the complete 32-byte scalar; `InMemorySigner.sign` no longer
+  awaits a synchronous signature (#177).
 
 ### Dependencies
 
