@@ -180,6 +180,10 @@ Releases up to v25.0.0 are described in the
 - **signer**: deriving a secp256k1 or P-256 key from a mnemonic keeps the leading zero bytes of the
   secret key, so the exported key is the complete 32-byte scalar; `InMemorySigner.sign` no longer
   awaits a synchronous signature (#177).
+- **sapling**: each output of a Sapling transaction gets its own randomly sampled commitment
+  trapdoor, and each spent input its own spend key randomizer; previously a single value was reused
+  within a transaction. It shipped in 25.0.2 and 25.1.0-rc.2 (#175,
+  #176, #177).
 
 ### Dependencies
 
