@@ -157,6 +157,11 @@ Releases up to v25.0.0 are described in the
   keys like the protocol. A new test checks the tokens against michel-codec (#177).
 - **octez.js**: replacing the wallet provider of a context also discards the cached identity of
   `context.wallet`, not only of `Tezos.wallet` (#177).
+- **michel-codec**: `assertDataValid` rejects sets and maps whose elements are not in the protocol
+  order (bytes compare lexicographically, timestamps are in seconds) and empty integer literals.
+  **michelson-encoder**: comparable tokens (timestamps, options, booleans, bytes, chain ids,
+  signatures) order and decode like michel-codec. **utils**: `stringToBytes` no longer needs
+  `Buffer` (#177).
 
 ### Dependencies
 
