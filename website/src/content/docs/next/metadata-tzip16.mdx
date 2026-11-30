@@ -23,7 +23,7 @@ values={[
 The constructor of the `Tzip16Module` takes an optional `MetadataProvider` as a parameter. When none is passed, the default `MetadataProvider` of octez.js is instantiated and the default handlers (`HttpHandler`, `IpfsHandler`, and `TezosStorageHandler`) are used.
 
 :::caution
-For production applications that retrieve IPFS metadata, configure a reliable gateway. The default IPFS gateway, `ipfs.filebase.io`, is a shared public gateway provided for convenience: it may be rate-limited or unavailable. Use a dedicated or application-controlled gateway that can retrieve your content and that supports CORS if your application runs in a browser. See [the custom metadata provider](#how-to-use-the-tzip16-package) below.
+For production applications that retrieve IPFS metadata, configure a reliable gateway. The default IPFS gateways (`ipfs.filebase.io`, then `gateway.pinata.cloud` and `4everland.io`) are shared public gateways provided for convenience: they may be rate-limited or unavailable. Use a dedicated or application-controlled gateway that serves raw blocks (`?format=raw`), can retrieve your content, and supports CORS if your application runs in a browser. See [the custom metadata provider](#how-to-use-the-tzip16-package) below.
 :::
 
 ```js
@@ -37,7 +37,7 @@ Tezos.addExtension(new Tzip16Module());
   </TabItem>
   <TabItem value="customMetadataProvider">
 
-In some cases, we may want to use a customized metadata provider. The constructor of the `Tzip16Module` class takes an optional metadata provider as a parameter. This allows to inject a custom metadata provider with custom protocol handlers if desired. For example, if we want to use a different IPFS gateway than the default one, which is `ipfs.filebase.io`, or if we want to use a different HTTP handler to support authentication or custom headers. Here is an example:
+In some cases, we may want to use a customized metadata provider. The constructor of the `Tzip16Module` class takes an optional metadata provider as a parameter. This allows to inject a custom metadata provider with custom protocol handlers if desired. For example, if we want to use a different IPFS gateway than the default ones, or if we want to use a different HTTP handler to support authentication or custom headers. Here is an example:
 
 ```js
 import { Handler, IpfsHttpHandler, TezosStorageHandler, MetadataProvider, Tzip16Module, tzip16 } from '@tezos-x/octez.js-tzip16';
@@ -62,7 +62,9 @@ Overriding the IPFS gateway only changes the retrieval of `ipfs://` metadata: HT
 
 To keep the other default handlers, copy `DEFAULT_HANDLERS` and replace only the `ipfs` entry: `const handlers = new Map(DEFAULT_HANDLERS); handlers.set('ipfs', new IpfsHttpHandler('your-gateway-hostname'));`
 
-octez.js does not switch to another gateway when a request fails. Transient HTTP 429 and 5xx responses are retried only as configured for `@tezos-x/octez.js-http-utils` (`OCTEZJS_HTTP_RETRY_COUNT`, 1 by default).
+With an explicit gateway, such as `new IpfsHttpHandler('your-gateway-hostname')`, only that gateway is used. Without one, the default handler tries the default gateways in order, and moves on to the next one after an HTTP error, a timeout, a failed integrity check, or a response that is not valid JSON. Within a gateway, transient HTTP 429, 502, 503 and 504 responses are first retried as configured for `@tezos-x/octez.js-http-utils` (`OCTEZJS_HTTP_RETRY_COUNT`, 1 by default). A `Retry-After` longer than the time left before the gateway's deadline is not waited for: the next gateway is tried at once.
+
+Each gateway has a total deadline of 30 seconds, which covers every block read and the reading of the response bodies. The second argument of the constructor changes it, in milliseconds: `new IpfsHttpHandler('your-gateway-hostname', 15000)`.
 
   </TabItem>
 </Tabs>
@@ -90,11 +92,21 @@ The `getMetadata` method returns an object which contains the URI, the metadata 
 
 A sequence diagram can be found [here](./tzip16-sequence-diagram#get-the-metadata).
 
+When the URI commits to a hash (`sha256://0x<hash>/<url>`), the metadata is checked against it before it is returned: a mismatch rejects with `MetadataHashMismatchError`.
+
+### IPFS verification
+
+The IPFS handler checks every block it retrieves against its CID before decoding it. It supports CIDv0 and CIDv1 content, raw and dag-pb UnixFS data with SHA-256 or SHA-512 multihashes, including directory paths and files split into several blocks. It requests raw blocks (`?format=raw`): a gateway that cannot serve them fails, and there is no fallback to unverified JSON. Retrieval is bounded to 2 MiB per block, 32 MiB per gateway and 1,024 block reads.
+
+A custom handler is responsible for checking the integrity of the content it returns.
+
 ### Handling retrieval errors
 
-When the metadata cannot be retrieved, `getMetadata` rejects with one of the errors of `@tezos-x/octez.js-http-utils`: `HttpResponseError` (the gateway answered with an error status), `HttpRequestFailed` (network or transport failure), or `HttpTimeoutError`. For IPFS, the error message names the gateway URL that failed and recalls how to configure another gateway; the status, URL, timeout and cause fields remain available on their respective error types.
+When the metadata cannot be retrieved over HTTP(S), or from an explicitly configured IPFS gateway, `getMetadata` rejects with one of the errors of `@tezos-x/octez.js-http-utils`: `HttpResponseError` (the gateway answered with an error status), `HttpRequestFailed` (network or transport failure), or `HttpTimeoutError`. For IPFS, the error message names the gateway URL that failed and recalls how to configure another gateway; the status, URL, timeout and cause fields remain available on their respective error types.
 
-If the response is not valid JSON, `getMetadata` rejects with an `InvalidContractMetadataError` whose message contains the metadata URI (for IPFS, the original `ipfs://` address) and whose `invalidMetadata` property holds the response text. For IPFS this often means the gateway returned an HTML error or service-worker page instead of the metadata. Prefer checking the error type and its fields over matching the message text.
+When every default IPFS gateway fails, `getMetadata` rejects with an `IpfsGatewayError`, whose `errors` property holds the error of each gateway, in order. When the metadata does not match the hash of its URI or of its CID, it rejects with a `MetadataHashMismatchError`, whose `uri`, `expectedHash` and `actualHash` properties describe the mismatch.
+
+If the response is not valid JSON, `getMetadata` rejects with an `InvalidContractMetadataError` whose message contains the metadata URI (for IPFS, the original `ipfs://` address) and whose `invalidMetadata` property holds the response text. For IPFS, blocks are fetched raw and checked against the CID before being parsed, so this error means that content matching the CID is not valid JSON. With the default gateways, a response that fails the CID check or does not parse moves on to the next gateway, and the caller ends up with an `IpfsGatewayError` if every gateway fails. Prefer checking the error type and its fields over matching the message text.
 
 Applications should catch these errors and let users retry, or display that the metadata is temporarily unavailable.
 
@@ -260,7 +272,7 @@ try {
 
 #### IPFS example
 
-The IPFS handler fetches the metadata through an HTTP gateway. The default one (`ipfs.filebase.io`) is a shared public gateway that may be rate-limited, so this example explicitly configures the `IpfsHttpHandler` with another public gateway, as you would do with your own gateway in production (see [the custom metadata provider](#how-to-use-the-tzip16-package) above).
+The IPFS handler fetches the metadata through an HTTP gateway. The default ones are shared public gateways that may be rate-limited, so this example explicitly configures the `IpfsHttpHandler` with another public gateway, as you would do with your own gateway in production (see [the custom metadata provider](#how-to-use-the-tzip16-package) above).
 
 <Tabs
 defaultValue="contractAPI"
@@ -275,7 +287,7 @@ values={[
 // import { Tzip16Module, tzip16, IpfsHttpHandler, MetadataProvider } from "@tezos-x/octez.js-tzip16";
 // const Tezos = new TezosToolkit('rpc_url');
 
-// The default IPFS gateway is shared and may be rate-limited: we give the metadata provider
+// The default IPFS gateways are shared and may be rate-limited: we give the metadata provider
 // a handler that uses an explicitly chosen gateway.
 const handlers = new Map([['ipfs', new IpfsHttpHandler('gateway.pinata.cloud')]]);
 Tezos.addExtension(new Tzip16Module(new MetadataProvider(handlers)));
@@ -300,7 +312,7 @@ try {
 // import { Tzip16Module, tzip16, IpfsHttpHandler, MetadataProvider } from "@tezos-x/octez.js-tzip16";
 // const Tezos = new TezosToolkit('rpc_url');
 
-// The default IPFS gateway is shared and may be rate-limited: we give the metadata provider
+// The default IPFS gateways are shared and may be rate-limited: we give the metadata provider
 // a handler that uses an explicitly chosen gateway.
 const handlers = new Map([['ipfs', new IpfsHttpHandler('gateway.pinata.cloud')]]);
 Tezos.addExtension(new Tzip16Module(new MetadataProvider(handlers)));

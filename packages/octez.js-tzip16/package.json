@@ -26,7 +26,7 @@
   "contributors": [
     "Roxane Letourneau <roxane@ecadlabs.com>",
     "Davis Sawali <davis.sawali@ecadlabs.com>",
-    "Jev Björsell (jevonearth)"
+    "Jev Bj\u00f6rsell (jevonearth)"
   ],
   "homepage": "https://octez-js.tezos.com/",
   "repository": {
@@ -63,10 +63,14 @@
     "@tezos-x/octez.js": "^25.1.0-rc.1",
     "@tezos-x/octez.js-utils": "^25.1.0-rc.1",
     "bignumber.js": "^10.0.2",
-    "crypto-js": "^4.2.0"
+    "crypto-js": "^4.2.0",
+    "ipfs-unixfs-exporter": "16.2.3",
+    "multiformats": "14.0.5"
   },
   "devDependencies": {
+    "@rollup/plugin-commonjs": "29.0.3",
     "@rollup/plugin-json": "^6.1.0",
+    "@rollup/plugin-node-resolve": "16.0.3",
     "@types/bluebird": "^3.5.42",
     "@types/crypto-js": "^4.2.2",
     "@types/node": "^22.20.5",

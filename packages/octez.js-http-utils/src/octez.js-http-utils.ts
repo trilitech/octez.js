@@ -178,7 +178,24 @@ const parseRetryAfterMs = (response: Response): number | undefined => {
   return undefined;
 };
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+// Waits between attempts. A caller signal cancels the wait, so an abandoned request neither
+// keeps retrying nor keeps the process alive until the delay ends.
+const sleep = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason);
+      return;
+    }
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal?.reason);
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
 
 /** Options for {@link HttpBackend.createRequest}. */
 export interface HttpRequestOptions {
@@ -188,6 +205,8 @@ export interface HttpRequestOptions {
   method?: 'GET' | 'POST';
   /** Per-attempt timeout in milliseconds, including response body reads. Defaults to the backend's constructor value (30 000 ms). */
   timeout?: number;
+  /** Optional caller cancellation, independent of the per-attempt timeout. */
+  signal?: AbortSignal;
   /** Parse the response as JSON. When `false`, returns raw text. Defaults to `true`. */
   json?: boolean;
   /** Query parameters appended to the URL as a query string. */
@@ -273,9 +292,62 @@ export class HttpBackend {
    * @throws {@link HttpTimeoutError} when an attempt times out before response headers or while reading a successful response body.
    * @throws {@link HttpRequestFailed} for transport failures before reading a successful body.
    */
-  async createRequest<T>(
-    { url, method, timeout = this.timeout, query, headers = {}, json = true }: HttpRequestOptions,
-    data?: object | string
+  async createRequest<T>(options: HttpRequestOptions, data?: object | string): Promise<T> {
+    return this.request(options, data, async (response) => {
+      if (options.json !== false) {
+        return response.json() as Promise<T>;
+      }
+      // The existing generic API lets callers specify the raw text result type.
+      return response.text() as unknown as Promise<T>;
+    });
+  }
+
+  /** Fetch binary data without text decoding, with a bound on buffered response bytes. */
+  async createRequestBytes(
+    options: HttpRequestOptions,
+    maxResponseBytes: number
+  ): Promise<Uint8Array> {
+    if (!Number.isSafeInteger(maxResponseBytes) || maxResponseBytes <= 0) {
+      throw new RangeError('maxResponseBytes must be a positive safe integer');
+    }
+    const readBytes = async (response: Response): Promise<Uint8Array> => {
+      if (!response.body) return new Uint8Array();
+      const reader = response.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let size = 0;
+      try {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          size += value.byteLength;
+          if (size > maxResponseBytes) {
+            throw new RangeError(`HTTP response exceeds ${maxResponseBytes} bytes`);
+          }
+          chunks.push(value);
+        }
+      } finally {
+        // Cancel on limits/read failures, and release the stream before retrying.
+        await reader.cancel().catch(() => undefined);
+        reader.releaseLock();
+      }
+      const bytes = new Uint8Array(size);
+      let offset = 0;
+      for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      return bytes;
+    };
+    return this.request(options, undefined, readBytes, async (response) =>
+      new TextDecoder().decode(await readBytes(response))
+    );
+  }
+
+  private async request<T>(
+    { url, method, timeout = this.timeout, signal, query, headers = {} }: HttpRequestOptions,
+    data: object | string | undefined,
+    readResponse: (response: Response) => Promise<T>,
+    readErrorResponse: (response: Response) => Promise<string> = (response) => response.text()
   ) {
     // Serializes query params
     const urlWithQuery = url + this.serialize(query);
@@ -291,6 +363,7 @@ export class HttpBackend {
     let bodySerialized = false;
 
     for (let attempt = 0; attempt <= httpRetryCount; attempt++) {
+      signal?.throwIfAborted();
       // Creates a new AbortController instance to handle timeouts
       const controller = new AbortController();
       const t = setTimeout(() => controller.abort(), timeout);
@@ -307,7 +380,7 @@ export class HttpBackend {
           method,
           headers,
           body,
-          signal: controller.signal,
+          signal: signal ? AbortSignal.any([controller.signal, signal]) : controller.signal,
         });
 
         if (typeof response === 'undefined') {
@@ -318,7 +391,7 @@ export class HttpBackend {
         if (response.status >= 400) {
           let errorData = '';
           try {
-            errorData = await response.text();
+            errorData = await readErrorResponse(response);
           } catch {
             // If reading the error body fails (e.g. socket reset or timeout mid-error-body),
             // preserve the HTTP status so the status-based retry policy still governs.
@@ -326,13 +399,16 @@ export class HttpBackend {
           }
           // Retry transient errors (429/502/503/504) for retriable requests,
           // instead of failing the caller on a momentary node/proxy blip or a
-          // rate limit the server itself expects to be retried.
+          // rate limit the server itself expects to be retried. A Retry-After
+          // longer than the request timeout cannot be honoured within the caller's
+          // time budget, so the response is returned as an error at once.
+          const retryAfterMs = parseRetryAfterMs(response);
           if (
             attempt < httpRetryCount &&
             isTransientServerError(response.status) &&
-            isRetriableRequest(methodValue, urlWithQuery)
+            isRetriableRequest(methodValue, urlWithQuery) &&
+            (retryAfterMs === undefined || retryAfterMs <= timeout)
           ) {
-            const retryAfterMs = parseRetryAfterMs(response);
             const exponential = httpRetryBaseMs * Math.pow(2, attempt);
             const jitter = Math.floor(Math.random() * httpRetryBaseMs);
             const retryDelayMs = retryAfterMs ?? exponential + jitter;
@@ -347,7 +423,7 @@ export class HttpBackend {
               retryDelayMs,
               retryAfterHeaderHonored: retryAfterMs !== undefined,
             });
-            await sleep(retryDelayMs);
+            await sleep(retryDelayMs, signal);
             continue;
           }
           traceHttp({
@@ -374,13 +450,13 @@ export class HttpBackend {
           elapsedMs: Date.now() - requestStartedAt,
         });
 
+        // Keep the deadline and transport classification alive through body consumption.
         readingResponseBody = true;
-        if (json) {
-          return (await response.json()) as T;
-        } else {
-          return (await response.text()) as unknown as T;
-        }
+        return await readResponse(response);
       } catch (e: unknown) {
+        if (signal?.aborted) throw e;
+        // Preserve the public JSON parse error; it is not a transport failure.
+        if (e instanceof SyntaxError) throw e;
         // HttpResponseError is an application-level error (status >= 400), not a transport error.
         // Short-circuit before classification to prevent RPC body text (which may contain
         // strings like "connection reset") from being misclassified as a transport error.
@@ -423,7 +499,7 @@ export class HttpBackend {
             error: toErrorMessage(e),
             transportKind: classified?.kind,
           });
-          await sleep(retryDelayMs);
+          await sleep(retryDelayMs, signal);
           continue;
         }
 
