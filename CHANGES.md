@@ -65,6 +65,9 @@ Releases up to v25.0.0 are described in the
   current order. An unknown value throws the exported `InvalidSaplingOutputOrderError` (#164).
 - **http-utils**: `HttpBackend.createRequestBytes` fetches a binary response with a bound on its
   size, and request options accept a caller `signal` to cancel a request (#177).
+- **sapling**: `SaplingTransactionBuilder` and `SaplingForger` are exported, with their input and
+  transaction types, to build Sapling transactions with custom bound data for contracts other than
+  the shielded-tez one; `createShieldedTx` also accepts bound data (#177).
 
 ### Fixes
 
