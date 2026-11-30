@@ -128,6 +128,8 @@ Releases up to v25.0.0 are described in the
 - **michel-codec**: `packDataBytes` and `unpackDataBytes` handle tz4 (BLS) addresses and key hashes,
   and an address with an entrypoint keeps every `%` after the first one in the entrypoint name
   (#177).
+- **michel-codec**: `assertDataValid` accepts tz4 addresses and key hashes for the `address` and
+  `key_hash` types (#177).
 
 ### Dependencies
 
