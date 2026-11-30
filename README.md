@@ -80,7 +80,7 @@ octez.js is a [monorepo](https://en.wikipedia.org/wiki/Monorepo), composed of np
 | `@tezos-x/octez.js-rpc` | [npm](https://www.npmjs.com/package/@tezos-x/octez.js-rpc) | [source](./packages/octez.js-rpc) | TypeScript client and types for the Tezos RPC used by octez.js. |
 | `@tezos-x/octez.js-sapling` | [npm](https://www.npmjs.com/package/@tezos-x/octez.js-sapling) | [source](./packages/octez.js-sapling) | Sapling transaction building and viewing support for octez.js. |
 | `@tezos-x/octez.js-signer` | [npm](https://www.npmjs.com/package/@tezos-x/octez.js-signer) | [source](./packages/octez.js-signer) | Software signer implementations and signing utilities for octez.js. |
-| `@tezos-x/octez.js-tezosx` | [npm](https://www.npmjs.com/package/@tezos-x/octez.js-tezosx) | [source](./packages/octez.js-tezosx) | Experimental unsigned Tezos X cross-runtime call builders. |
+| `@tezos-x/octez.js-tezosx` | [npm](https://www.npmjs.com/package/@tezos-x/octez.js-tezosx) | [source](./packages/octez.js-tezosx) | Unsigned Tezos X cross-runtime call builders (Beta). |
 | `@tezos-x/octez.js-timelock` | [npm](https://www.npmjs.com/package/@tezos-x/octez.js-timelock) | [source](./packages/octez.js-timelock) | Timelock cryptography support for octez.js and Tezos applications. |
 | `@tezos-x/octez.js-tzip12` | [npm](https://www.npmjs.com/package/@tezos-x/octez.js-tzip12) | [source](./packages/octez.js-tzip12) | TZIP-12 token metadata support for octez.js. |
 | `@tezos-x/octez.js-tzip16` | [npm](https://www.npmjs.com/package/@tezos-x/octez.js-tzip16) | [source](./packages/octez.js-tzip16) | TZIP-16 contract metadata support for octez.js. |

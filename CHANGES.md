@@ -78,8 +78,9 @@ Releases up to v25.0.0 are described in the
 - **contracts-library**, **core**, **sapling**, **timelock**: the package `VERSION` constant is
   exported, as in the other packages (#177).
 - **tezosx**: new optional package `@tezos-x/octez.js-tezosx` (beta), with the unsigned Tezos X
-  cross-runtime call builders and exact amount conversions. It ports the tezosx package of Taquito,
-  which adapted them from our `utils/tezosx` (#177).
+  cross-runtime call builders and exact amount conversions. It validates calls offline against
+  the pinned kernel (destinations, entrypoint names, Michelson strings, callbacks). It ports the
+  tezosx package of Taquito, which adapted these builders from our `utils/tezosx` (#177).
 
 ### Fixes
 

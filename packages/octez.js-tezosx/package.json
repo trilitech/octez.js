@@ -1,7 +1,22 @@
 {
   "name": "@tezos-x/octez.js-tezosx",
   "version": "25.1.0-rc.1",
-  "description": "Experimental unsigned Tezos X cross-runtime call builders.",
+  "description": "Unsigned Tezos X cross-runtime call builders (Beta).",
+  "maintainers": [
+    "Nomadic Labs <contact@nomadic-labs.com>"
+  ],
+  "author": "ECAD Labs Inc <info@ecadlabs.com>",
+  "contributors": [
+    "David Kaminski (https://github.com/dvkam)"
+  ],
+  "homepage": "https://octez-js.tezos.com/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/trilitech/octez.js.git"
+  },
+  "bugs": {
+    "url": "https://github.com/trilitech/octez.js/issues"
+  },
   "license": "Apache-2.0",
   "engines": {
     "node": ">=22"
