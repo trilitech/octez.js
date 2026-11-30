@@ -23,7 +23,7 @@ values={[
 The constructor of the `Tzip16Module` takes an optional `MetadataProvider` as a parameter. When none is passed, the default `MetadataProvider` of octez.js is instantiated and the default handlers (`HttpHandler`, `IpfsHandler`, and `TezosStorageHandler`) are used.
 
 :::caution
-For production applications that retrieve IPFS metadata, configure a reliable gateway. The default IPFS gateways (`ipfs.filebase.io`, then `gateway.pinata.cloud` and `4everland.io`) are shared public gateways provided for convenience: they may be rate-limited or unavailable. Use a dedicated or application-controlled gateway that serves raw blocks (`?format=raw`), can retrieve your content, and supports CORS if your application runs in a browser. See [the custom metadata provider](#how-to-use-the-tzip16-package) below.
+For production applications that retrieve IPFS metadata, configure a reliable gateway. The default IPFS gateways (`ipfs.filebase.io`, then `gateway.pinata.cloud`) are shared public gateways provided for convenience: they are best-effort and may be rate-limited, slow or unavailable. Use a paid gateway service with an SLA or a self-hosted HTTPS IPFS gateway that serves raw blocks (`?format=raw`), can retrieve your content, and supports CORS if your application runs in a browser. See [the custom metadata provider](#how-to-use-the-tzip16-package) below.
 :::
 
 ```js
@@ -64,7 +64,7 @@ To keep the other default handlers, copy `DEFAULT_HANDLERS` and replace only the
 
 With an explicit gateway, such as `new IpfsHttpHandler('your-gateway-hostname')`, only that gateway is used. Without one, the default handler tries the default gateways in order, and moves on to the next one after an HTTP error, a timeout, a failed integrity check, or a response that is not valid JSON. Within a gateway, transient HTTP 429, 502, 503 and 504 responses are first retried as configured for `@tezos-x/octez.js-http-utils` (`OCTEZJS_HTTP_RETRY_COUNT`, 1 by default). A `Retry-After` longer than the time left before the gateway's deadline is not waited for: the next gateway is tried at once.
 
-Each gateway has a total deadline of 30 seconds, which covers every block read and the reading of the response bodies. The second argument of the constructor changes it, in milliseconds: `new IpfsHttpHandler('your-gateway-hostname', 15000)`.
+Each gateway has a total deadline of 10 seconds, which covers every block read and the reading of the response bodies. The second argument of the constructor changes it, in milliseconds: `new IpfsHttpHandler('your-gateway-hostname', 15000)`.
 
   </TabItem>
 </Tabs>
