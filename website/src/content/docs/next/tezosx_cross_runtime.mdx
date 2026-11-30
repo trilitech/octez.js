@@ -11,11 +11,13 @@ Tezos X runs two runtimes side by side: the Michelson runtime and the EVM runtim
 - on the Michelson runtime, through the **NAC gateway** contract (`%call` and `%call_evm` entrypoints);
 - on the EVM runtime, through the **NAC precompile** at `0xff00000000000000000000000000000000000007` (`call` and `callMichelson` methods).
 
-The `@tezos-x/octez.js-utils` package provides helpers that wrap an operation of one runtime into the NAC call to sign and send on the other runtime.
+The optional `@tezos-x/octez.js-tezosx` package provides helpers that wrap an operation of one runtime into the NAC call to sign and send on the other runtime. They only prepare unsigned calls: they never sign or send anything. The package is in beta, and its API may still change. It is not pulled in by `@tezos-x/octez.js-utils` or by the toolkit, so applications that do not use Tezos X do not depend on it.
 
 ```
-npm i --save @tezos-x/octez.js-utils
+npm i --save @tezos-x/octez.js-tezosx
 ```
+
+The same helpers are also exported by `@tezos-x/octez.js-utils`.
 
 The examples below use previewnet: see [Support for Tezos X](tezosx_support#networks) for the endpoints of the other networks.
 
