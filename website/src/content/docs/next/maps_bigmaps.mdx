@@ -932,15 +932,22 @@ const empty = await bigMap.isEmpty(); // one request, reads at most one value
   extra request) and returns that hash as `blockHash`. `listValues` and `isEmpty` send a single
   request at the given block without resolving it: use them for one-off reads, and
   `getValuesPage` when you need several pages from the same block.
-- `isEmpty` doesn't convert node errors: for an unknown big map ID you get the node's 404 error,
+- Apart from HTTP 401 and 403 (see below), `isEmpty` doesn't convert node errors: for an unknown big map ID you get the node's 404 error,
   not `true`.
 - Values are decoded with the big map's value type, like `get` does.
 - These reads use optional provider methods: `getBigMapValuesPageByID`, `listBigMapValuesByID` and
   `isBigMapEmptyByID` on the storage provider, and `getBigMapValuesPage` on the read provider. The
   default providers implement them all. With a custom provider that doesn't, the methods throw
   `UnsupportedActionError`, and a malformed response is reported as an `RpcError`.
-- `InvalidBigMapParameterError` and `UnsupportedActionError` are exported by
-  `@tezos-x/octez.js-core` and `@tezos-x/octez.js`.
+- Nodes that use the default Octez RPC ACL allow reading a big map by key, but deny listing its
+  values (`GET /chains/*/blocks/*/context/big_maps/*`). When the node answers with HTTP 401 or
+  403, `getValuesPage`, `listValues` and `isEmpty` reject with `BigMapValuesAccessDeniedError`,
+  which carries `bigMapId`, `status`, `url` and the original `HttpResponseError` as `cause`. Use
+  an RPC node whose ACL allows that endpoint, read known keys with `get()` or
+  `getMultipleValues()`, or use an indexer.
+- `InvalidBigMapParameterError`, `UnsupportedActionError` and `PermissionDeniedError` (the parent
+  class of `BigMapValuesAccessDeniedError`) are exported by `@tezos-x/octez.js-core` and
+  `@tezos-x/octez.js`, and `BigMapValuesAccessDeniedError` by `@tezos-x/octez.js`.
 
 The raw RPC is also available: `Tezos.rpc.getBigMapValuesPage(id, { offset, length }, { block })`
 returns one page of undecoded Micheline values.
