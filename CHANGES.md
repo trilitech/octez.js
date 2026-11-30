@@ -149,6 +149,10 @@ Releases up to v25.0.0 are described in the
   and ZK rollup addresses), check `contract` values and entrypoint name lengths (at most 31 bytes,
   no explicit `default`), bound `mutez` to its 63-bit range, and accept `sapling_transaction`,
   `chest` and `chest_key` bytes (#177).
+- **michelson-encoder**: tokens validate and decode values as michel-codec does: chain ids,
+  signatures and contracts given in binary form are decoded, numeric tokens (`int`, `nat`, `mutez`)
+  and BLS, chest and Sapling tokens reject out-of-range or malformed values, and maps order their
+  keys like the protocol. A new test checks the tokens against michel-codec (#177).
 
 ### Dependencies
 
