@@ -265,6 +265,17 @@ the Tezos address an EVM alias was computed from. For example,
 `getTezosAlias('0xcdb4d002582717fa10060665ec598ac68590072a')` is a KT1 address, not
 `tz1aAdmy1MiGhnRkw8RWS6xbUpTuSRh3ZB4y`.
 
+## Tezos X cross-runtime operation hashes
+
+When an operation of one Tezos X runtime calls into the other one, deposits included, the kernel mirrors it in the other runtime with a synthetic operation. That operation has no signature to hash, so the kernel derives its hash from the hash of the originating one:
+
+- `getEthereumTransactionHash` takes the hash of a Michelson operation (`o…`) and returns the hash of the Ethereum transaction that mirrors it in the EVM runtime: `keccak256("evm" || operation hash)`. This is the hash under which the EVM node serves the transaction, for example with `eth_getTransactionByHash`.
+- `getTezosOperationHash` takes the hash of an Ethereum transaction (32 bytes in hex, with or without `0x`) and returns the hash of the Michelson operation that mirrors it in the Michelson runtime: `blake2b256("michelson" || transaction hash)`, in base58. This is the hash under which the Tezos RPC serves the operation.
+
+Both are computed offline, without any request to a node. `getEthereumTransactionHash` throws a `ParameterValidationError` on anything but an operation hash, and `getTezosOperationHash` throws an `InvalidHexStringError` on anything but a 32-byte hex string.
+
+The derivation follows the kernel's `tezosx-journal`: the tests of `@tezos-x/octez.js-utils` check both functions against the kernel's golden vectors, and against vectors computed independently with other tools.
+
 # Verification of a signature
 
 octez.js provides a function named `verifySignature` that allows verifying signatures of payloads. The function takes a message, a public key, and a signature as parameters and returns a boolean indicating if the signature matches.
