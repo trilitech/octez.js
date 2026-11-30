@@ -145,6 +145,10 @@ Releases up to v25.0.0 are described in the
 - **local-forging**: `MichelsonValue` allows nested arrays, and `valueDecoder` and the other
   decoders return precise types, so their results can be used as michel-codec `Expr` values without
   casts (#177).
+- **michel-codec**: data validation and binary encoding cover all address kinds (transaction, smart
+  and ZK rollup addresses), check `contract` values and entrypoint name lengths (at most 31 bytes,
+  no explicit `default`), bound `mutez` to its 63-bit range, and accept `sapling_transaction`,
+  `chest` and `chest_key` bytes (#177).
 
 ### Dependencies
 
