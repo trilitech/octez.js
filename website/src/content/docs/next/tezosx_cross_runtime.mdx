@@ -17,7 +17,7 @@ The optional `@tezos-x/octez.js-tezosx` package provides helpers that wrap an op
 npm i --save @tezos-x/octez.js-tezosx
 ```
 
-The same helpers are also exported by `@tezos-x/octez.js-utils`.
+The same helpers are also exported by `@tezos-x/octez.js-utils`. The [API reference](https://octez-js.tezos.com/typedoc/modules/_tezos-x_octez.js-tezosx.html) lists every function and type of the package.
 
 The examples below use previewnet: see [Support for Tezos X](tezosx_support#networks) for the endpoints of the other networks.
 
@@ -27,7 +27,7 @@ The examples below use previewnet: see [Support for Tezos X](tezosx_support#netw
 
 ```js
 import { TezosToolkit } from '@tezos-x/octez.js';
-import { buildMichelsonToEvmCall, toTransferParams } from '@tezos-x/octez.js-utils';
+import { buildMichelsonToEvmCall, toTransferParams } from '@tezos-x/octez.js-tezosx';
 
 const Tezos = new TezosToolkit('https://michelson.previewnet.tezosx.nomadic-labs.com');
 // Tezos.setSignerProvider(...)
@@ -60,7 +60,7 @@ const call = buildMichelsonToEvmCall({
 `buildEvmToMichelsonCall` turns an operation of the Michelson runtime into an unsigned EVM transaction to the NAC precompile (`to`, `data`, `value` in wei, `gasLimit`). Sign and send it with your EVM library.
 
 ```js
-import { buildEvmToMichelsonCall } from '@tezos-x/octez.js-utils';
+import { buildEvmToMichelsonCall } from '@tezos-x/octez.js-tezosx';
 
 // Send 1000 mutez to a Michelson account
 const transfer = buildEvmToMichelsonCall({

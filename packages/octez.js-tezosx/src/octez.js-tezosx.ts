@@ -1,3 +1,8 @@
+/**
+ * @packageDocumentation
+ * @module @tezos-x/octez.js-tezosx
+ */
+
 /** Experimental unsigned builders for the pinned Tezos X NAC protocol. */
 export * from './amount';
 export * from './constants';
