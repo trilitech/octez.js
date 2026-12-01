@@ -293,6 +293,7 @@ jobs:
       # shares key 1 with shadownet shard 1; same group serializes them.
       group: shadownet-key-1
       cancel-in-progress: false
+      queue: max
     steps:
       - uses: actions/checkout@v6
         with:
