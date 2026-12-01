@@ -191,6 +191,9 @@ Releases up to v25.0.0 are described in the
 - **http-utils**: a retried error response (HTTP 429, 502, 503 or 504) is no longer read before the
   retry: its body is discarded, so a slow or large error body does not delay the retry or count
   against the attempt timeout (#183).
+- **michel-codec**: `unpackData` and `unpackDataBytes` decode packed data in one pass; deeply nested
+  values no longer take time that grows with each level of nesting. Invalid input is still rejected,
+  possibly with a different error (#183).
 
 ### Dependencies
 
