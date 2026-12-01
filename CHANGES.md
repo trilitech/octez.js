@@ -89,6 +89,10 @@ Releases up to v25.0.0 are described in the
 - **tezosx**: `getEthereumAlias(address, kernel)` and `getTezosAlias(address)` derive cross-runtime
   aliases offline; `kernel` selects the Etherlink formula (`ganesha` or `horus`). The functions of
   the same names in `@tezos-x/octez.js-utils` are unchanged (#183).
+- **tezosx**: `buildEvmAliasMaterialization` and `buildTezosAliasMaterialization` prepare the
+  unsigned calls that create (materialize) a cross-runtime alias on an Etherlink Horus kernel: an
+  EVM gateway transaction for the alias of a Tezos account, or a gateway transfer for the KT1 alias
+  of an EVM account (#183).
 
 ### Fixes
 
