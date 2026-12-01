@@ -206,6 +206,10 @@ Releases up to v25.0.0 are described in the
   error. In michel-codec, a string longer than the requested identifier types is treated as an
   invalid identifier, and the Base58 decoder now rejects characters that sort before `1` (such as
   `0`, `/` or a space) instead of decoding them (#183).
+- **michel-codec**, **local-forging**: encoding Michelson with a primitive name that is not a
+  registered Michelson primitive (for example `toString` or `__proto__`) throws
+  `UnexpectedMichelsonValueError` in local forging, and a `TypeError` in `packData`, instead of
+  producing wrong bytes (#183).
 
 ### Dependencies
 
