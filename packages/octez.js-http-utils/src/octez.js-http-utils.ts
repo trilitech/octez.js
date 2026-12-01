@@ -487,6 +487,8 @@ export class HttpBackend {
         readingResponseBody = true;
         return await readResponse(response);
       } catch (e: unknown) {
+        // The failed attempt is over: its deadline must not run during a retry wait.
+        clearTimeout(t);
         if (signal?.aborted) throw e;
         // Preserve the public JSON parse error; it is not a transport failure.
         if (e instanceof SyntaxError) throw e;
