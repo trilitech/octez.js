@@ -148,6 +148,12 @@ from Ganesha to Horus:</p>
 <li><strong>Recompute the EVM aliases of <code>tz1</code>, <code>tz2</code> and <code>tz3</code> accounts.</strong> Horus gives them a new,
 recoverable alias, different from their Ganesha alias. Do not reuse aliases computed or stored
 for Ganesha: call <code>getEthereumAlias(address, &#39;horus&#39;)</code>.</li>
+<li><strong>Nothing moves to the new alias.</strong> What the Ganesha alias of an account holds or was granted
+(tez, ERC-20 balances, NFTs, allowances) stays at that EVM address: the new alias starts
+without it. Check with each contract or service how to recover or grant it again.</li>
+<li><strong>Key stored aliases by network and kernel.</strong> The same address has different aliases on a
+Ganesha network and on a Horus network: an alias saved without the network and kernel it was
+computed for cannot be told apart later.</li>
 <li><strong>Other aliases do not change.</strong> The EVM alias of a <code>tz4</code>, <code>tz5</code> or <code>KT1</code> address, and the KT1
 alias of an EVM address (<code>getTezosAlias</code>), are computed the same way on both kernels.</li>
 <li><strong>Pick the kernel per network.</strong> Pass the kernel that the target network runs. To check it,

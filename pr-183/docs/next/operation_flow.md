@@ -29,10 +29,19 @@ out, `confirmation()` rejects with an `OperationReorgError`, which gives the ope
 dropped inclusion block and the current head. This needs octez.js to have searched the chain of
 the current head back to the operation's branch (at most 120 blocks) without finding the
 operation; otherwise, for example when the branch is older, it rejects with the usual
-`ConfirmationTimeoutError`.
+`ConfirmationTimeoutError`. A head below the level of the inclusion block is not taken for a
+reorganization: such a head is served by a node that has not caught up yet, and octez.js waits
+for the next head.
+
+A Tezos block is final once two blocks are built on it. Before an action you cannot undo, such as
+delivering goods or releasing funds elsewhere, wait for `confirmation(3)`.
 
 ## Wallet API
 Aside from the Contract API, octez.js provides the ability for our users to interact with the Tezos blockchain via the Wallet API. The Wallet API is functionally similar to the Contract API, but it delegates several actions to the wallet (i.e. signing operations).
+
+`confirmation()` of the Wallet API does not follow reorganizations as the Contract API does. To
+check that a wallet operation is still in the chain, call `await op.isInCurrentBranch()` once the
+head is above the inclusion block: before that, it always returns `true`.
 
 ### Installing the Wallet API
 The Wallet API is part of the `@tezos-x/octez.js` package, so the installation method is the exact same as the Contract API in the section above.

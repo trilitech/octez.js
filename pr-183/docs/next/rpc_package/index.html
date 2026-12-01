@@ -123,12 +123,20 @@ longer than the request timeout, is not waited for: the call fails at once with 
 <p>The same retry covers two other kinds of short failures: HTTP <code>502</code>, <code>503</code> and <code>504</code> from a
 gateway or proxy in front of the node, and transport failures such as a reset connection or a DNS
 error. A gateway error also honors a short <code>Retry-After</code>, but when the delay is too long, the
-client ignores it and retries after the backoff instead of failing. Timeouts and TLS errors are
-not retried. Read requests (<code>GET</code>) are retried, and among <code>POST</code> requests only those that are
+client ignores it and retries after the backoff instead of failing. TLS errors are not retried, and
+neither is a call that reaches its request timeout (<code>HttpTimeoutError</code>); a connection that times
+out at the socket level (<code>ETIMEDOUT</code>) is retried. Read requests (<code>GET</code>) are retried, and among <code>POST</code> requests only those that are
 safe to send twice: forging, preapplication, the <code>/helpers/scripts/</code> endpoints (simulation,
 <code>run_code</code>, <code>pack_data</code>, …) and injection. One budget covers all retries of a call.</p>
+<p>A retried injection can report an error for an operation that the node accepted. When the
+connection breaks after the first request reached the node, the retry may get an error such as
+<code>async_injection_failed</code>, although the operation is in the mempool. If an injection fails after
+a transport error, look for the operation on chain before you report it as failed or sign it
+again.</p>
 <p>Set <code>OCTEZJS_HTTP_RETRY_COUNT</code> to change the number of retries, or to <code>0</code> to turn them off.
-<code>OCTEZJS_HTTP_RETRY_BASE_MS</code> sets the base delay of the backoff (100 ms by default). In a browser,
+<code>OCTEZJS_HTTP_RETRY_BASE_MS</code> sets the base delay of the backoff (100 ms by default). Both are read
+once, when <code>@tezos-x/octez.js-http-utils</code> is loaded: changing them later has no effect. Aborting
+a request through its <code>signal</code> also ends a pending retry wait. In a browser,
 the client can read <code>Retry-After</code> only if the node exposes the header through CORS
 (<code>Access-Control-Expose-Headers</code>); otherwise it uses the backoff.</p>
 <h2 id="full-documentation">Full documentation</h2>
