@@ -3,6 +3,7 @@ import { BlockResponse } from '@tezos-x/octez.js-rpc';
 import { Operation } from '../../src/operations/operations';
 import { ForgedBytes } from '../../src/operations/types';
 import { defaultConfigConfirmation } from '../../src/context';
+import { b58Encode, PrefixV2 } from '@tezos-x/octez.js-utils';
 
 // Test that a few blocks older than the head are scanned for confirming the
 // inclusion of an operation. This can happen with fast chains.
@@ -10,9 +11,19 @@ import { defaultConfigConfirmation } from '../../src/context';
 describe('Operation.confirmation() — inclusion before first observed head (#62)', () => {
   const opHash = 'ood2Y1FLHH9izvYghVcDGGAkvJFo1CgSEjPfWvGsaz3qypCmeUj';
 
+  // A valid block hash per level, since confirmation reads missed levels as ancestors of the
+  // head's hash (`<hash>~<n>`) and checks each block's predecessor hash.
+  const levelByHash = new Map<string, number>();
+  const blockHash = (level: number) => {
+    const hash = b58Encode(new Uint8Array(32).fill(level % 256), PrefixV2.BlockHash);
+    levelByHash.set(hash, level);
+    return hash;
+  };
+
   const block = (level: number, hashes: string[] = []): BlockResponse =>
     ({
-      header: { level },
+      hash: blockHash(level),
+      header: { level, predecessor: blockHash(level - 1) },
       operations: [hashes.map((hash) => ({ hash })), [], [], []],
     }) as unknown as BlockResponse;
 
@@ -30,9 +41,17 @@ describe('Operation.confirmation() — inclusion before first observed head (#62
       close: () => undefined,
     }));
 
-    const getBlock = vi.fn(async (level: number) =>
-      level === includedAt ? block(includedAt, [opHash]) : block(level)
-    );
+    const levelOf = (id: number | string) => {
+      if (typeof id === 'number') return id;
+      const [hash, back = '0'] = id.split('~');
+      const level = levelByHash.get(hash);
+      if (level === undefined) throw new Error(`Unknown block ${id}`);
+      return level - Number(back);
+    };
+    const getBlock = vi.fn(async (id: number | string) => {
+      const level = levelOf(id);
+      return level === includedAt ? block(includedAt, [opHash]) : block(level);
+    });
 
     return {
       config: { ...defaultConfigConfirmation, ...config },
@@ -43,7 +62,9 @@ describe('Operation.confirmation() — inclusion before first observed head (#62
   };
 
   const levelsFetched = (context: any) =>
-    context.readProvider.getBlock.mock.calls.map((c: unknown[]) => c[0]);
+    context.readProvider.getBlock.mock.results.map(
+      (r: { value: Promise<BlockResponse> }) => r.value
+    );
 
   it('finds an operation included below the first observed head', async () => {
     const context = makeContext();
@@ -51,6 +72,7 @@ describe('Operation.confirmation() — inclusion before first observed head (#62
 
     await expect(op.confirmation(1, 5)).resolves.toBe(200);
     expect(op.includedInBlock).toBe(200);
-    expect(levelsFetched(context)).toContain(200);
+    const fetched = await Promise.all(levelsFetched(context));
+    expect(fetched.map((b) => b.header.level)).toContain(200);
   }, 10000);
 });

@@ -213,6 +213,12 @@ Releases up to v25.0.0 are described in the
 - **octez.js**: reading `consumedGas` of an operation, or computing the `totalGas` of a wallet
   operation receipt, no longer changes the global `BigNumber` configuration of the application
   (decimal places and rounding mode) (#183).
+- **octez.js**: the `confirmation()` of Contract API operations checks that the block including the
+  operation is an ancestor of each new head, reading missed levels by ancestry of the head. After a
+  reorganization that drops the operation, it waits for the operation to be included again. If the
+  confirmation times out first, it rejects with the new `OperationReorgError` when the chain of the
+  last head was searched back to the operation's branch (at most 120 blocks) without finding it, and
+  with `ConfirmationTimeoutError` otherwise (#183).
 
 ### Dependencies
 
