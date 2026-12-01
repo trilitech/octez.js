@@ -54,6 +54,24 @@ still honored when the `OCTEZJS_*` name is unset, and will be removed in a futur
 
 See the top-level https://github.com/trilitech/octez.js file for details on reporting issues, contributing, and versioning.
 
+## Retries and rate limits
+
+`HttpBackend` retries transport failures (such as socket resets and DNS errors) and the transient
+HTTP statuses `429`, `502`, `503` and `504`. It retries GET requests and the POST endpoints that are
+safe to repeat: `/helpers/forge/operations`, `/helpers/preapply/operations`, the
+`/helpers/scripts/` family and `/injection/operation`. Status retries and transport retries share
+`OCTEZJS_HTTP_RETRY_COUNT`, which defaults to one retry. Set it to zero to disable both.
+
+`Retry-After` can contain integer seconds or an HTTP date. A delay up to 30 seconds, and no longer
+than the request timeout, is honored. For a `429`, a longer delay returns the original HTTP error
+instead of retrying early; for a `502`, `503` or `504`, a longer delay is ignored and the request
+is retried after the backoff. Missing or invalid headers use the exponential backoff with jitter.
+Past dates retry without a delay. Browsers can read this header only when the server exposes it
+through CORS.
+
+The attempt timer is cleared before waiting. The timeout applies to each attempt, not to the
+whole request and retry sequence. A caller `signal` cancels the wait. If the error body cannot be
+read, the response status and `Retry-After` header still govern the decision.
 
 ## Disclaimer
 

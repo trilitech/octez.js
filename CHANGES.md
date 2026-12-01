@@ -184,6 +184,10 @@ Releases up to v25.0.0 are described in the
   trapdoor, and each spent input its own spend key randomizer; previously a single value was reused
   within a transaction. It shipped in 25.0.2 and 25.1.0-rc.2 (#175,
   #176, #177).
+- **http-utils**: `Retry-After` is parsed strictly, as integer seconds or one of the three HTTP-date
+  forms; other values fall back to the exponential backoff. A delay above 30 seconds now returns the
+  HTTP error of a rate limit (429) instead of being shortened to 30 seconds and retried early; a
+  gateway error (502, 503 or 504) ignores such a delay and is retried after the backoff (#183).
 
 ### Dependencies
 
