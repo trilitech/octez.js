@@ -15,6 +15,7 @@
     "packages/octez.js-http-utils/test/response-body-timeout.spec.ts",
     "integration-tests/__tests__/tzip-metadata/tzip16-originate-contracts-with-metadata-on-HTTPS-and-sha256-hash-and-fetch-metadata.spec.ts",
     "packages/octez.js-http-utils/test/native-fetch.spec.ts",
+    "packages/octez.js-http-utils/test/rate-limit*.spec.ts",
     "packages/octez.js/test/contract/big-map-values*.spec.ts",
     "packages/octez.js/test/contract/fa21.spec.ts",
     "packages/octez.js-rpc/test/big-map-values*.spec.ts",

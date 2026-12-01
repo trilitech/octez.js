@@ -542,23 +542,41 @@ describe('HttpBackend', () => {
         expect(await promise).toEqual({ ok: true });
       });
 
-      it('clamps an excessive Retry-After instead of stalling on it', async () => {
-        mockFetch
-          .mockResolvedValueOnce(
-            mockResponse({
-              status: 429,
-              statusText: 'Too Many Requests',
-              body: 'slow down',
-              headers: { 'retry-after': '3600' },
-            })
-          )
-          .mockResolvedValueOnce(mockResponse({ jsonBody: { ok: true } }));
-        const promise = backend.createRequest({ url: 'https://rpc.example.com/' });
-
-        await vi.advanceTimersByTimeAsync(30_000);
-        expect(mockFetch).toHaveBeenCalledTimes(2);
-        expect(await promise).toEqual({ ok: true });
+      it('returns the error for a Retry-After above 30 seconds instead of retrying early', async () => {
+        mockFetch.mockResolvedValueOnce(
+          mockResponse({
+            status: 429,
+            statusText: 'Too Many Requests',
+            body: 'slow down',
+            headers: { 'retry-after': '3600' },
+          })
+        );
+        await expect(
+          backend.createRequest({ url: 'https://rpc.example.com/' })
+        ).rejects.toMatchObject({ status: 429 });
+        expect(mockFetch).toHaveBeenCalledTimes(1);
       });
+
+      it.each([502, 503, 504])(
+        'retries a %i with a Retry-After above 30 seconds after the backoff',
+        async (status) => {
+          mockFetch
+            .mockResolvedValueOnce(
+              mockResponse({
+                status,
+                statusText: 'Unavailable',
+                body: 'maintenance',
+                headers: { 'retry-after': '3600' },
+              })
+            )
+            .mockResolvedValueOnce(mockResponse({ jsonBody: { ok: true } }));
+          const promise = backend.createRequest({ url: 'https://rpc.example.com/' });
+          // The base delay is 100 ms plus up to 100 ms of jitter: well below the header's hour.
+          await vi.advanceTimersByTimeAsync(200);
+          expect(mockFetch).toHaveBeenCalledTimes(2);
+          expect(await promise).toEqual({ ok: true });
+        }
+      );
 
       it('falls back to exponential backoff when Retry-After is absent or unparsable', async () => {
         mockFetch

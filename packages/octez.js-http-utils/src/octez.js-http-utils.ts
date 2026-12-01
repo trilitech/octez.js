@@ -124,24 +124,75 @@ const isTransientServerError = (status: number) =>
 // A server sending 429/503 may include a Retry-After header naming the wait
 // itself, either as delay-seconds or an HTTP-date (RFC 9110 SS10.2.3). Honoring
 // it beats guessing via exponential backoff -- retrying too soon just earns
-// another 429. Clamped so a malformed or very large value can't stall a
-// request far longer than the caller's own timeout budget expects.
+// another 429. A delay above this bound (or above the request timeout) is not
+// waited for: the response is returned as an error instead of being retried early.
 const maxRetryAfterMs = 30_000;
-const parseRetryAfterMs = (response: Response): number | undefined => {
-  const header = response.headers?.get?.('retry-after');
-  if (!header) {
+const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+// Accept HTTP-date's three specified forms, without Date.parse's loose date syntax.
+function retryAfterDelay(value: string | null | undefined): number | undefined {
+  if (value === null || value === undefined) return undefined;
+  const text = value.trim();
+  if (/^\d+$/.test(text)) return Number(text) * 1000;
+  const imf =
+    /^(Sun|Mon|Tue|Wed|Thu|Fri|Sat), (\d{2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{4}) (\d{2}):(\d{2}):(\d{2}) GMT$/.exec(
+      text
+    );
+  const rfc850 =
+    /^(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday), (\d{2})-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-(\d{2}) (\d{2}):(\d{2}):(\d{2}) GMT$/.exec(
+      text
+    );
+  const asctime =
+    /^(Sun|Mon|Tue|Wed|Thu|Fri|Sat) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) ( [1-9]|0[1-9]|[12]\d|3[01]) (\d{2}):(\d{2}):(\d{2}) (\d{4})$/.exec(
+      text
+    );
+  const match =
+    imf ??
+    rfc850 ??
+    (asctime
+      ? [
+          asctime[0],
+          asctime[1],
+          asctime[3],
+          asctime[2],
+          asctime[7],
+          asctime[4],
+          asctime[5],
+          asctime[6],
+        ]
+      : null);
+  if (!match) return undefined;
+  const day = Number(match[2]);
+  const month = months.indexOf(match[3]);
+  let year = Number(match[4]);
+  const hour = Number(match[5]);
+  const minute = Number(match[6]);
+  const second = Number(match[7]);
+  const date = new Date(0);
+  if (rfc850) {
+    const cutoff = new Date(Date.now());
+    year += Math.floor(cutoff.getUTCFullYear() / 100) * 100;
+    cutoff.setUTCFullYear(cutoff.getUTCFullYear() + 50);
+    date.setUTCFullYear(year, month, day);
+    date.setUTCHours(hour, minute, Math.min(second, 59), 0);
+    if (date.getTime() > cutoff.getTime()) year -= 100;
+  }
+  date.setUTCFullYear(year, month, day);
+  date.setUTCHours(hour, minute, Math.min(second, 59), 0);
+  const weekday = match[1].slice(0, 3);
+  if (
+    second > 60 ||
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month ||
+    date.getUTCDate() !== day ||
+    date.getUTCHours() !== hour ||
+    date.getUTCMinutes() !== minute ||
+    weekdays[date.getUTCDay()] !== weekday
+  )
     return undefined;
-  }
-  const seconds = Number(header);
-  if (Number.isFinite(seconds) && seconds >= 0) {
-    return Math.min(seconds * 1000, maxRetryAfterMs);
-  }
-  const dateMs = Date.parse(header);
-  if (Number.isFinite(dateMs)) {
-    return Math.min(Math.max(dateMs - Date.now(), 0), maxRetryAfterMs);
-  }
-  return undefined;
-};
+  return Math.max(0, date.getTime() + (second === 60 ? 1000 : 0) - Date.now());
+}
 
 // Waits between attempts. A caller signal cancels the wait, so an abandoned request neither
 // keeps retrying nor keeps the process alive until the delay ends.
@@ -371,14 +422,20 @@ export class HttpBackend {
           // Retry transient errors (429/502/503/504) for retriable requests,
           // instead of failing the caller on a momentary node/proxy blip or a
           // rate limit the server itself expects to be retried. A Retry-After
-          // longer than the request timeout cannot be honoured within the caller's
-          // time budget, so the response is returned as an error at once.
-          const retryAfterMs = parseRetryAfterMs(response);
+          // longer than 30 seconds or than the request timeout cannot be honoured
+          // within the caller's time budget: a rate limit (429) is then returned as
+          // an error at once, while a gateway error (502/503/504) ignores the header
+          // and uses the backoff, as for a missing header.
+          const retryAfterHeaderMs = retryAfterDelay(response.headers?.get?.('Retry-After'));
+          const retryAfterTooLong =
+            retryAfterHeaderMs !== undefined &&
+            retryAfterHeaderMs > Math.min(maxRetryAfterMs, timeout);
+          const retryAfterMs = retryAfterTooLong ? undefined : retryAfterHeaderMs;
           if (
             attempt < httpRetryCount &&
             isTransientServerError(response.status) &&
             isRetriableRequest(methodValue, urlWithQuery) &&
-            (retryAfterMs === undefined || retryAfterMs <= timeout)
+            !(retryAfterTooLong && response.status === STATUS_CODE.TOO_MANY_REQUESTS)
           ) {
             const exponential = httpRetryBaseMs * Math.pow(2, attempt);
             const jitter = Math.floor(Math.random() * httpRetryBaseMs);
@@ -394,6 +451,8 @@ export class HttpBackend {
               retryDelayMs,
               retryAfterHeaderHonored: retryAfterMs !== undefined,
             }));
+            // The attempt is over: its deadline must not run during the wait.
+            clearTimeout(t);
             await sleep(retryDelayMs, signal);
             continue;
           }
