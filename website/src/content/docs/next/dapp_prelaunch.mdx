@@ -1,16 +1,71 @@
 ---
-title: Dapp pre-launch checklist
+title: dApp best practices checklist
 ---
 
-#### You will find below a few considerations that you may take into account when building your Tezos dapp or before publishing it. These pointers help you prevent eventual bugs and improve your users' experience.
+Go through this checklist while you build your Tezos dApp, and again before you publish it. Each
+point prevents a class of bugs or improves what your users see.
 
-- Is your dapp using a reliable and scalable RPC node? Running your own RPC node is often the best choice, especially if you anticipate significant traffic to your dapp. Using a paid hosted node is also a great idea, such as Nautilus from Cryptonomic, or TezTools. You can find [here](/docs/next/rpc_nodes#list-of-community-run-nodes) a list of public Tezos nodes.
-- Have you specified (hard-coded) fees and storage limits for smart contract calls from your dapp? Specifying these values has two advantages. Your dapp needs to make fewer calls to an RPC node (which makes your dapp faster!), and you can fine-tune your gas and storage values which, if set correctly, will reduce the likelihood of your users getting backtracked operations when using your dapp.
-- Have you tested your dapp with the popular wallets? Testing with Kukai and Temple wallets is essential. Testing with all the wallets is recommended!
-- Did you enable `Local Pack` in your dapp? Local Pack reduces the search time in bigmaps by 50%, and you can easily add it to your dapp by providing a new instance of the `MichelCodecPacker` class to the `setPackerProvider` method of the `TezosToolkit`.
-- Are you creating a single instance of the `BeaconWallet` that you can reuse throughout the different components of your dapp? The JavaScript frameworks generally offer a solution to easily share data between components (the Context API in React, Provide/Inject in Vue, or a Svelte store). The instance of the `BeaconWallet` must be saved there in order to use the same one in every component. Creating multiple instances of the `BeaconWallet` may create errors when forging new transactions.
-- Is your dapp making HTTP requests on update only when necessary? The JavaScript frameworks provide different solutions to rerender the DOM when internal data is updated (React `useEffect`, Vue `beforeUpdate` and Svelte `afterUpdate`). These data may be based on call responses to Tezos nodes or indexers, which is why it is crucial to optimize them. Unnecessary HTTP requests increase the traffic to Tezos nodes and indexer servers and slow down your dapp.
-- Does your application wait for a confirmation of an operation, and does it check if the operation was successful or failed when receiving the transaction receipt? This piece of information is crucial to your users in order to know if the transaction went through or not.
-- Do you display user-friendly error messages, for example, when a transaction fails? A lack of visual feedback when transactions don't go through as expected can be confusing for users. Users must be informed about skipped, backtracked, and failed transactions.
-- Are you handling big numbers? Because numbers in Michelson are arbitrary-precision, they can become quite long, and JavaScript switches to the scientific notation to represent them, which can be confusing for users. You can use the `bignumber.js` library to handle potentially long numbers coming from the blockchain.
-- Do you have error reporting enabled on your dapp? An error reporting tool like [BugSnag](https://www.bugsnag.com/platforms/javascript) allows you to understand the issues your users face when using your dapp.
+## RPC node
+
+- **Use a reliable RPC node.** Run your own node if you expect significant traffic, or use a paid
+  hosted node. Public nodes are listed in [RPC nodes](/docs/next/rpc_nodes#list-of-community-run-nodes).
+  Test your dApp against the node you will use in production: public nodes may rate-limit
+  requests or refuse some endpoints (for example, listing big-map values).
+- **Know the retry policy.** `@tezos-x/octez.js-http-utils` retries a failed request once by default,
+  for transport errors and for HTTP `429`, `502`, `503` and `504`, and honours a `Retry-After`
+  header. Set `OCTEZJS_HTTP_RETRY_COUNT` to change the number of retries, or to `0` to turn
+  retries off. See [RPC package](/docs/next/rpc_package).
+- **Make fewer requests.** Create one `TezosToolkit` and share it. Read chain data again only when
+  you need it: frameworks rerender often (React `useEffect`, Vue watchers, Svelte stores), and
+  each unnecessary request slows your dApp and loads the node. `RpcClientCache` caches RPC reads
+  for a short time (see [RPC cache](/docs/next/rpc-cache)).
+
+## Wallet
+
+- **Create one wallet instance.** Create a single `BeaconWallet` (from
+  `@tezos-x/octez.js-dapp-wallet`) and share it through your framework's shared state (React
+  context, Vue provide/inject, a Svelte store). Several instances may conflict when they forge
+  or sign operations.
+- **Install the wallet once.** Call `Tezos.setWalletProvider(wallet)` once. When the user switches
+  account in the same wallet, read the new account with
+  `Tezos.wallet.pkh({ forceRefetch: true })`, for example when the wallet reports a new active
+  account (see [the Wallet API](/docs/next/wallet_API#subscribing-to-events)).
+- **Test with the wallets your users have.** Test with browser extension wallets and mobile
+  wallets, on a test network such as Shadownet, before mainnet.
+- **Let users disconnect.** Offer a way to disconnect, with `wallet.disconnect()`.
+
+## Operations
+
+- **Call entrypoints with `methodsObject`.** `contract.methodsObject.<entrypoint>(params)` takes
+  the parameters as an object named after the entrypoint's annotations, which avoids the
+  ordering mistakes of positional arguments.
+- **Estimate, or set limits you have checked.** Estimate fees, gas and storage limits before
+  sending (see [Estimate operations](/docs/next/estimate)), or set fixed limits you have measured.
+  Fixed limits save RPC calls, but limits that are too low get operations rejected or
+  backtracked.
+- **Wait for the confirmation, then check the status.** `await op.confirmation()` resolves when the
+  operation is included. With the Wallet API, then check `await op.status() === 'applied'`
+  before telling the user that the operation succeeded: an included operation can still have
+  failed, been backtracked or skipped.
+- **Explain failures.** Show a clear message when an operation fails, and say why when you can:
+  `TezosOperationError` carries the errors returned by the node, and a `FAILWITH` value can be
+  read as described in [FAILWITH errors](/docs/next/failwith_errors).
+
+## Data
+
+- **Keep big numbers as `BigNumber`.** Michelson integers have arbitrary precision. octez.js
+  returns them as `BigNumber` values (`bignumber.js`): keep them as such, and format them only for
+  display, so that long values are neither rounded nor shown in scientific notation.
+- **Pack big-map keys locally.** Set `Tezos.setPackerProvider(new MichelCodecPacker())`. Big-map
+  lookups then pack keys locally, which saves one RPC call per lookup.
+- **Handle nodes that refuse to list big-map values.** Listing big-map values (`getValuesPage`,
+  `listValues`) throws `BigMapValuesAccessDeniedError` when the node refuses it, as many public
+  nodes do. Fall back to an indexer, or read values by key.
+- **Validate user input.** Check addresses with `validateAddress` or `isValidAddress` from
+  `@tezos-x/octez.js-utils` before using them in an operation.
+
+## Production
+
+- **Report errors.** An error reporting tool shows you the errors your users get.
+- **Keep octez.js up to date.** Read the changelog before each upgrade: releases include security
+  fixes and may change behaviour.
