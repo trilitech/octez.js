@@ -47,6 +47,7 @@
     "version-stamp": "node ../octez.js/version-stamping.js"
   },
   "dependencies": {
+    "@noble/hashes": "2.4.0",
     "@tezos-x/octez.js-core": "^25.1.0-rc.1",
     "@tezos-x/octez.js-michel-codec": "^25.1.0-rc.1",
     "@tezos-x/octez.js-utils": "^25.1.0-rc.1",

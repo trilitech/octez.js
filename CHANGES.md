@@ -86,6 +86,9 @@ Releases up to v25.0.0 are described in the
   exports of the same name in `@tezos-x/octez.js-tezosx`, and will be removed in a future major
   release. The new package is not a drop-in replacement: its error classes are distinct, its
   types differ and its validation is stricter (#177).
+- **tezosx**: `getEthereumAlias(address, kernel)` and `getTezosAlias(address)` derive cross-runtime
+  aliases offline; `kernel` selects the Etherlink formula (`ganesha` or `horus`). The functions of
+  the same names in `@tezos-x/octez.js-utils` are unchanged (#183).
 
 ### Fixes
 
