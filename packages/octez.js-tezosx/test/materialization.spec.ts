@@ -6,6 +6,7 @@ import {
   buildTezosAliasMaterialization,
   type MichelsonAliasSource,
 } from '../src/octez.js-tezosx';
+import { InvalidEvmAddressError } from '../src/errors';
 
 const tezosAddress = 'tz1KqTpEZ7Yob7QbPE4Hy4Wo8fHG8LhKxZSx';
 const tezosPublicKey = 'edpkuBknW28nW72KG6RoHtYW7p12T6GKc7nAbwYX5m8Wd9sDVC9yav';
@@ -203,5 +204,27 @@ describe('alias materialization', () => {
         publicKey: tezosPublicKey,
       })
     ).toThrow(ParameterValidationError);
+  });
+
+  it('rejects a source that is not an object, or of an unknown kind', () => {
+    for (const source of [undefined, null, 'tz1KqTpEZ7Yob7QbPE4Hy4Wo8fHG8LhKxZSx']) {
+      expect(() => Reflect.apply(buildEvmAliasMaterialization, undefined, [source])).toThrow(
+        'Expected a Michelson alias source'
+      );
+      expect(() => Reflect.apply(buildTezosAliasMaterialization, undefined, [source])).toThrow(
+        'Expected an EVM alias source'
+      );
+    }
+    expect(() =>
+      Reflect.apply(buildEvmAliasMaterialization, undefined, [
+        { kind: 'originated', address: tezosAddress },
+      ])
+    ).toThrow('Expected an implicit account or Michelson contract');
+  });
+
+  it('rejects EVM addresses that are too short, too long or not hexadecimal', () => {
+    for (const address of ['0x1234', `${evmAddress}00`, `0x${'g'.repeat(40)}`]) {
+      expect(() => buildTezosAliasMaterialization({ address })).toThrow(InvalidEvmAddressError);
+    }
   });
 });

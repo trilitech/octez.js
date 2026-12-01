@@ -609,4 +609,121 @@ describe('Operation.confirmation', () => {
     await confirmation;
     expect(operation.includedInBlock).toBe(Number.POSITIVE_INFINITY);
   });
+
+  describe('with inconsistent node data', () => {
+    // Confirm the operation once at 101, so later checks start from a recorded inclusion.
+    async function confirmAt101(operation: Operation) {
+      head = blocks[1];
+      const initial = expect(operation.confirmation(1)).resolves.toBe(101);
+      await vi.advanceTimersByTimeAsync(0);
+      await initial;
+    }
+
+    it('rejects when the head to backfill from has an invalid hash', async () => {
+      const operation = createOperation();
+      head = { ...blocks[2], hash: 'not a block hash' };
+      blocks.push(head);
+      const confirmation = expect(operation.confirmation(1)).rejects.toThrow(
+        'Cannot backfill confirmation with an invalid head block hash'
+      );
+      await vi.advanceTimersByTimeAsync(0);
+      await confirmation;
+    });
+
+    it('rejects when the head to check for ancestry has an invalid hash', async () => {
+      const operation = createOperation();
+      await confirmAt101(operation);
+
+      // Two levels above the inclusion, on another branch: the check reads <head>~2.
+      head = { ...makeBlock(103, false, true), hash: 'not a block hash' };
+      blocks.push(head);
+      const confirmation = expect(operation.confirmation(1)).rejects.toThrow(
+        'Cannot verify confirmation with an invalid head block hash'
+      );
+      await vi.advanceTimersByTimeAsync(150);
+      await confirmation;
+    });
+
+    it('rejects when a block of the searched branch has an invalid predecessor hash', async () => {
+      const operation = createOperation();
+      await confirmAt101(operation);
+
+      head = { ...makeBlock(102, false, true) };
+      head.header = { ...head.header, predecessor: 'not a block hash' };
+      blocks.push(head);
+      const confirmation = expect(operation.confirmation(1)).rejects.toThrow(
+        'Cannot verify confirmation with an invalid predecessor block hash'
+      );
+      await vi.advanceTimersByTimeAsync(150);
+      await confirmation;
+    });
+
+    it('rejects when the node returns a predecessor at the wrong level', async () => {
+      const operation = createOperation();
+      await confirmAt101(operation);
+
+      // A head at 104 whose predecessor is the block at 102: the node skipped a level.
+      head = { ...makeBlock(104, false, true) };
+      head.header = { ...head.header, predecessor: blocks[2].hash };
+      blocks.push(head);
+      const confirmation = expect(operation.confirmation(1)).rejects.toThrow(
+        'The read provider returned an inconsistent predecessor block'
+      );
+      await vi.advanceTimersByTimeAsync(150);
+      await confirmation;
+    });
+  });
+
+  it('stops the re-inclusion search at the first block of the chain', async () => {
+    // Without a branch, only the start of the chain ends the search before its block limit.
+    blocks = Array.from({ length: 4 }, (_, level) => makeBlock(level, level === 2));
+    const operation = new Operation(
+      operationHash,
+      { opbytes: '', opOb: { contents: [] }, counter: 0 },
+      [],
+      context
+    );
+    head = blocks[2];
+    const initial = expect(operation.confirmation(1)).resolves.toBe(2);
+    await vi.advanceTimersByTimeAsync(0);
+    await initial;
+
+    const replacement = [1, 2, 3].map((level) => makeBlock(level, false, true));
+    replacement[0].header = { ...replacement[0].header, predecessor: blocks[0].hash };
+    blocks.push(...replacement);
+    head = replacement[2];
+    const confirmation = expect(operation.confirmation(1)).rejects.toBeInstanceOf(
+      OperationReorgError
+    );
+    await vi.advanceTimersByTimeAsync(confirmationTimeoutSeconds * 1000);
+    await confirmation;
+  });
+
+  it('ignores a failed ancestry read once a newer head is observed', async () => {
+    const operation = createOperation();
+    head = blocks[1];
+    const resolved = vi.fn();
+    const rejected = vi.fn();
+    void operation.confirmation(3).then(resolved, rejected);
+    await vi.advanceTimersByTimeAsync(150);
+
+    // The ancestry read for a head of another branch fails after a newer head has arrived.
+    const replacement = [101, 102, 103].map((level) => makeBlock(level, false, true));
+    blocks.push(...replacement);
+    const getBlockHash = context.readProvider.getBlockHash.bind(context.readProvider);
+    vi.spyOn(context.readProvider, 'getBlockHash').mockImplementation(async (block) => {
+      if (block === `${replacement[2].hash}~2`) {
+        await new Promise<void>((resolve) => setTimeout(resolve, 250));
+        throw new Error('Superseded ancestry read failed');
+      }
+      return getBlockHash(block);
+    });
+    head = replacement[2];
+    await vi.advanceTimersByTimeAsync(100);
+    head = blocks[3];
+    await vi.advanceTimersByTimeAsync(400);
+
+    expect(rejected).not.toHaveBeenCalled();
+    expect(resolved).toHaveBeenCalledWith(103);
+  });
 });
