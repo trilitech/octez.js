@@ -201,6 +201,11 @@ Releases up to v25.0.0 are described in the
 - **michel-codec**: `unpackData` and `unpackDataBytes` decode packed data in one pass; deeply nested
   values no longer take time that grows with each level of nesting. Invalid input is still rejected,
   possibly with a different error (#183).
+- **michel-codec**, **utils**: Base58 decoding rejects oversized input before decoding it. In utils,
+  a string longer than the longest known prefixed identifier fails at once with an invalid length
+  error. In michel-codec, a string longer than the requested identifier types is treated as an
+  invalid identifier, and the Base58 decoder now rejects characters that sort before `1` (such as
+  `0`, `/` or a space) instead of decoding them (#183).
 
 ### Dependencies
 
