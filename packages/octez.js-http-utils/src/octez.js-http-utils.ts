@@ -202,15 +202,18 @@ const sleep = (ms: number, signal?: AbortSignal) =>
       reject(signal.reason);
       return;
     }
+    // A caller's earlier listener must not suppress cancellation of this wait
+    // (for example with stopImmediatePropagation): listen on a signal of our own.
+    const waitSignal = signal ? AbortSignal.any([signal]) : undefined;
     const onAbort = () => {
       clearTimeout(timer);
-      reject(signal?.reason);
+      reject(waitSignal?.reason);
     };
     const timer = setTimeout(() => {
-      signal?.removeEventListener('abort', onAbort);
+      waitSignal?.removeEventListener('abort', onAbort);
       resolve();
     }, ms);
-    signal?.addEventListener('abort', onAbort, { once: true });
+    waitSignal?.addEventListener('abort', onAbort, { once: true });
   });
 
 const readBoundedBytes = async (
