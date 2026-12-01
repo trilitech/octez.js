@@ -3,7 +3,7 @@
   "maintainers": [
     "Nomadic Labs <contact@nomadic-labs.com>"
   ],
-  "version": "25.1.0-rc.1",
+  "version": "26.0.0",
   "description": "Timelock cryptography support for octez.js and Tezos applications.",
   "keywords": [
     "octez.js",

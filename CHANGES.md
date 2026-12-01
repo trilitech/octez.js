@@ -17,6 +17,18 @@ Releases up to v25.0.0 are described in the
 
 ### Breaking changes
 
+### Features
+
+### Fixes
+
+### Dependencies
+
+### Internal
+
+## v26.0.0 (2026-12-03)
+
+### Breaking changes
+
 - **rpc**: `RpcClientInterface` now requires `aggregatePublicKeys`, `checkProof`,
   `aggregateSignatures` and `thresholdSignatures`. Custom RPC client implementations must add them
   to keep compiling; `aggregateProofs` is optional (#160, #161).
@@ -250,7 +262,7 @@ Releases up to v25.0.0 are described in the
 - Backport of Taquito `d24dfebc..24d68fb7`, one commit per upstream commit (#164).
 - CI: `build-lint-docs-unit` and the http-utils tests also run on Node 26, and the README lists Node
   26 LTS as supported (#164).
-- Fix some remaining places in the README and docs to emphasize the separation between Taquito and octez.js, so that ECAD Labs is still credited for their work (#TODO).
+- Fix some remaining places in the README and docs to emphasize the separation between Taquito and octez.js, so that ECAD Labs is still credited for their work (#174).
 - Backport of Taquito `a7694e10..4fcdb541` (up to v25.2.0-rc0), one commit per upstream commit
   (#177).
 - CI: the release workflow opens its post-release sync PR against the branch it was dispatched

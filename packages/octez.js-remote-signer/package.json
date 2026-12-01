@@ -3,7 +3,7 @@
   "maintainers": [
     "Nomadic Labs <contact@nomadic-labs.com>"
   ],
-  "version": "25.1.0-rc.1",
+  "version": "26.0.0",
   "description": "Remote signer client for octez.js, designed to work with services such as Signatory.",
   "keywords": [
     "octez.js",
@@ -59,9 +59,9 @@
     ]
   },
   "dependencies": {
-    "@tezos-x/octez.js-core": "^25.1.0-rc.1",
-    "@tezos-x/octez.js-http-utils": "^25.1.0-rc.1",
-    "@tezos-x/octez.js-utils": "^25.1.0-rc.1"
+    "@tezos-x/octez.js-core": "^26.0.0",
+    "@tezos-x/octez.js-http-utils": "^26.0.0",
+    "@tezos-x/octez.js-utils": "^26.0.0"
   },
   "devDependencies": {
     "@rollup/plugin-json": "^6.1.0",

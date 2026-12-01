@@ -3,7 +3,7 @@
   "maintainers": [
     "Nomadic Labs <contact@nomadic-labs.com>"
   ],
-  "version": "25.1.0-rc.1",
+  "version": "26.0.0",
   "description": "Local Tezos operation forging for octez.js.",
   "keywords": [
     "octez.js",
@@ -62,9 +62,9 @@
     ]
   },
   "dependencies": {
-    "@tezos-x/octez.js-core": "^25.1.0-rc.1",
-    "@tezos-x/octez.js-rpc": "^25.1.0-rc.1",
-    "@tezos-x/octez.js-utils": "^25.1.0-rc.1",
+    "@tezos-x/octez.js-core": "^26.0.0",
+    "@tezos-x/octez.js-rpc": "^26.0.0",
+    "@tezos-x/octez.js-utils": "^26.0.0",
     "bignumber.js": "^10.0.2"
   },
   "devDependencies": {
