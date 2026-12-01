@@ -210,6 +210,9 @@ Releases up to v25.0.0 are described in the
   registered Michelson primitive (for example `toString` or `__proto__`) throws
   `UnexpectedMichelsonValueError` in local forging, and a `TypeError` in `packData`, instead of
   producing wrong bytes (#183).
+- **octez.js**: reading `consumedGas` of an operation, or computing the `totalGas` of a wallet
+  operation receipt, no longer changes the global `BigNumber` configuration of the application
+  (decimal places and rounding mode) (#183).
 
 ### Dependencies
 
