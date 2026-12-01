@@ -4,6 +4,67 @@ description: Release notes for octez.js and archive of Taquito releases prior to
 layout: ../layouts/MarkdownLayout.astro
 ---
 
+# octez.js v26.0.0
+
+This release tracks Octez 26 and supports protocol 026 Ushuaia2. It fixes several security issues in the operation parser and in Sapling transactions. It also brings the Taquito changes up to v25.2.0-rc1.
+
+### Breaking changes
+
+- **`@tezos-x/octez.js-utils`: `getEthereumAlias` returns a new, recoverable alias for tz1, tz2 and tz3 addresses** (RFC-26051). The alias is the `CREATE2` address of a rescue account bound to the public key hash, and it is the same on every EVM chain. You can recover funds sent to it by mistake on another EVM chain with the Tezos key. Aliases computed with an earlier version no longer match for these addresses. The tz4, tz5 and KT1 aliases and `getTezosAlias` do not change (#152).
+- **`@tezos-x/octez.js-rpc`: `RpcClientInterface` requires `aggregatePublicKeys`, `checkProof`, `aggregateSignatures` and `thresholdSignatures`.** Custom RPC clients must add them to compile. `aggregateProofs` is optional (#160, #161).
+- **`@tezos-x/octez.js-utils`: `isValidAddress`, `isValidContractAddress`, `isValidPublicKey` and `isValidOperationHash` return the type predicate `value is string`** instead of `boolean`. The runtime behavior does not change. But if the check fails on an argument typed `string`, TypeScript narrows the argument to `never`, and code that still uses it there no longer compiles (#160).
+- **`@tezos-x/octez.js-michel-codec`: the Michelson parsers reject tokens after the expression.** For example, code or data with an extra closing brace fails to parse instead of being truncated, also when you pass it as a string to `contract.originate`. `Parser.parseMichelineExpression` parses a top-level application without parentheses, such as `Pair 1 2`, like `parseData` does (#177).
+
+### Protocol 026 Ushuaia2
+
+`@tezos-x/octez.js`, `@tezos-x/octez.js-local-forging` and `@tezos-x/octez.js-michel-codec` know protocol 026 Ushuaia2 (`PtUSHuaiA`). It is the default protocol for local forging and Michelson validation (#181).
+
+### Security fixes
+
+- **Operation parsing:** `LocalForger.parse()` reads the smart rollup whitelist, the proposals of a `proposals` operation and BLS proofs of possession within their declared lengths. Before, crafted bytes could hide an operation of a batch from the parsed result, for example in a wallet that shows the operation before signing. An unknown public key hash tag raises `OperationDecodingError` (#177).
+- **Sapling:** each output of a transaction gets its own random commitment trapdoor, and each spent input its own spend key randomizer. Before, one value was used again within a transaction. This fix was also released in 25.0.2 and 25.1.0-rc.2 (#175, #176, #177).
+- **Signer:** a secp256k1 or P-256 key derived from a mnemonic keeps the leading zero bytes of its secret key, so the exported key is the complete 32-byte scalar (#177).
+- **IPFS metadata:** `@tezos-x/octez.js-tzip16` verifies IPFS metadata against its CID, and it checks `sha256://` URIs before it returns the metadata (#177).
+
+### Tezos X
+
+- **New optional package `@tezos-x/octez.js-tezosx` (beta).** It holds the unsigned Tezos X cross-runtime call builders and exact amount conversions. It validates calls offline against the pinned kernel: destinations, entrypoint names, Michelson strings and callbacks (#177).
+- **The Tezos X helpers of `@tezos-x/octez.js-utils` are deprecated** in favor of the exports with the same names in `@tezos-x/octez.js-tezosx`. They will be removed in a future major release. The new package is not a drop-in replacement: its error classes are different classes, its types differ, and its validation is stricter (#177).
+- **Cross-runtime aliases in `@tezos-x/octez.js-tezosx`:** `getEthereumAlias(address, kernel)` and `getTezosAlias(address)` derive aliases offline. The `kernel` argument selects the Etherlink formula (`ganesha` or `horus`). The functions with the same names in `@tezos-x/octez.js-utils` do not change (#183).
+- **Alias materialization:** `buildEvmAliasMaterialization` and `buildTezosAliasMaterialization` prepare the unsigned calls that create a cross-runtime alias on an Etherlink Horus kernel (#183).
+
+### New features
+
+- **Wallet API for smart rollups:** `smartRollupOriginate`, `smartRollupAddMessages` and `smartRollupExecuteOutboxMessage` on `Tezos.wallet` and on wallet batches, and `rollupAddress()` on the origination. The dApp wallet and WalletConnect send them to the wallet. A smart rollup origination accepts a `whitelist` for private rollups (#161).
+- **Detached signing:** `Tezos.prepareFor(identity)` prepares operations for an account whose key is elsewhere. `toSignable`, `attachSignature` and `inject` take the operation to an external signer and back (#160).
+- **Big-map values page by page:** `getValuesPage`, `listValues` and `isEmpty` on big-map abstractions, with the matching contract provider and RPC methods. If the node refuses to list the values (HTTP 401 or 403), they reject with `BigMapValuesAccessDeniedError`, which explains the alternatives (#161, #177).
+- **BLS:** the RPC client calls the BLS shell endpoints, and `provePossession` accepts an aggregate public key. `@tezos-x/octez.js-michel-codec` packs, unpacks and validates BLS public keys (`BLpk…`) (#160, #161, #177).
+- **Mnemonics:** `generateMnemonic`, `entropyToMnemonic`, `mnemonicToEntropy` and `deriveKeyFromMnemonic` in `@tezos-x/octez.js-signer` (#160).
+- **Sapling:** `outputOrder: 'randomized'` shuffles the outputs before signing, private change included. `SaplingTransactionBuilder` and `SaplingForger` are exported, so you can build transactions with custom bound data for other contracts (#164, #177).
+- **HTTP:** `HttpBackend.createRequestBytes` fetches a binary response with a size limit, and a caller `signal` cancels a request (#177).
+- **Exports:** `getPublicKeyHashFromPublicKey` in `@tezos-x/octez.js-utils`, more errors and helpers in local-forging, ledger-signer and octez.js, and the `VERSION` constant in every package (#160, #177).
+
+### Fixes
+
+- **Michelson:** data validation and binary encoding cover all address kinds, `contract` values, entrypoint name lengths, the `mutez` range, tz4 addresses, and the order of set and map elements. `@tezos-x/octez.js-michelson-encoder` validates, decodes and orders values like `@tezos-x/octez.js-michel-codec` (#160, #177).
+- **Michelson encoding and decoding:** a primitive name that is not a registered Michelson primitive, such as `toString`, throws an error instead of producing wrong bytes. `unpackData` decodes deeply nested values in one pass. Base58 decoding rejects oversized input and invalid characters before decoding (#183).
+- **BigNumber:** reading `consumedGas` or `totalGas` no longer changes the global `BigNumber` configuration of the application (#183).
+- **Confirmations after a reorganization:** `confirmation()` of Contract API operations makes sure that the block with the operation is an ancestor of each new head. If a reorganization drops the operation, it waits for the operation to be included again. On a timeout, it rejects with the new `OperationReorgError` if the operation is no longer on the chain, and with `ConfirmationTimeoutError` otherwise (#183).
+- **Subscriptions and confirmations:** they recover better from RPC errors, they fetch a full block only when the head changes, and event subscriptions accept operations without metadata (#160).
+- **Providers:** `setProvider({ rpc })` also moves the default read provider. A new wallet provider clears the cached public key hash and public key of the wallet (#160, #177).
+- **Rate limits:** a `Retry-After` header must be integer seconds or an HTTP date. If the delay is more than 30 seconds, a rate limit (HTTP 429) returns the error instead of retrying early. The body of a retried error response is not read (#183).
+- **HTTP and IPFS:** the request timeout also covers the response body. Native fetch failures in Firefox and WebKit are retried. Without an explicit gateway, the IPFS handler tries the next default gateway after an error. The default gateways are `ipfs.filebase.io` and `gateway.pinata.cloud`, with a 10-second deadline each (#160, #161, #164, #177).
+- **Browser builds:** local-forging, remote-signer, dapp-wallet and utils no longer need a global `Buffer` or legacy polyfills (#177).
+- **Other packages:** fixes in local-forging decoding, RPC cache timers, Sapling memo length, timelock proofs and dapp-wallet imports in Node.js (#160, #161, #164).
+
+### Dependencies
+
+- `@noble/curves` 2.4.0, `@noble/hashes` 2.4.0, `@scure/bip39` 2.4.0, `@stablelib/nacl` 2 and `bs58check` 4 (#161).
+- `@tezos-x/octez.js-dapp-wallet`: octez.connect 5.0.5 (#172).
+- Unused dependencies removed: `buffer`, `fast-text-encoding`, `util`, `typedarray-to-buffer`, and internal octez.js dependencies of ledger-signer, remote-signer and timelock (#177).
+
+---
+
 # octez.js v25.0.0
 
 The major version now tracks the Octez node release line. This release adds Tezos X cross-runtime tooling and tz5 (ML-DSA-44) support.

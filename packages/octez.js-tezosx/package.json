@@ -1,6 +1,6 @@
 {
   "name": "@tezos-x/octez.js-tezosx",
-  "version": "25.1.0-rc.1",
+  "version": "26.0.0",
   "description": "Unsigned Tezos X cross-runtime call builders (Beta).",
   "maintainers": [
     "Nomadic Labs <contact@nomadic-labs.com>"
@@ -48,9 +48,9 @@
   },
   "dependencies": {
     "@noble/hashes": "2.4.0",
-    "@tezos-x/octez.js-core": "^25.1.0-rc.1",
-    "@tezos-x/octez.js-michel-codec": "^25.1.0-rc.1",
-    "@tezos-x/octez.js-utils": "^25.1.0-rc.1",
+    "@tezos-x/octez.js-core": "^26.0.0",
+    "@tezos-x/octez.js-michel-codec": "^26.0.0",
+    "@tezos-x/octez.js-utils": "^26.0.0",
     "viem": "2.47.2"
   }
 }
