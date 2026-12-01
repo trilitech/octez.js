@@ -118,7 +118,7 @@ The default version is `0.9.0`. The `next` version contains unreleased documenta
 ### Dapp Development
 - `package_bundle` - Client-Side Environments
 - `dapp_template` - Dapp Templates
-- `dapp_prelaunch` - Dapp pre-launch checklist
+- `dapp_prelaunch` - dApp best practices checklist
 
 ### octez.js Public API
 - `wallet_API` - Wallet API
