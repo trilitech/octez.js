@@ -105,6 +105,33 @@ An optional Michelson `type` hint is used to validate and encode the parameter. 
 
 The defaults (gateway address, gas limits) come from the kernel revision the package is pinned to, which is given in the package README. Check that the target network runs a compatible kernel.
 
+## Cross-runtime aliases
+
+Every address of one runtime has an alias in the other runtime. `getEthereumAlias` and
+`getTezosAlias` compute it offline, without a node:
+
+```js
+import { getEthereumAlias, getTezosAlias } from '@tezos-x/octez.js-tezosx';
+
+// EVM alias of a Tezos account or KT1 contract, for the kernel of the target network
+const evmAlias = getEthereumAlias('tz1aygVpocoeEMU89vXk92sMHqPYFNZVgvrh', 'horus');
+
+// KT1 alias of an EVM address (letter case is ignored)
+const michelsonAlias = getTezosAlias('0x1234567890abcdef1234567890abcdef12345678');
+```
+
+The EVM alias depends on the Etherlink kernel: pass `ganesha` for Etherlink 7 and `horus` for
+Etherlink 8. With Horus, the alias of a `tz1`, `tz2` or `tz3` account is recoverable: funds sent
+to it by mistake on another EVM chain can be recovered with the Tezos key. Other addresses (`tz4`,
+`tz5`, `KT1`) keep the formula of Ganesha. `getTezosAlias` is the same for both kernels.
+
+A derived alias says nothing about the account itself: an alias can be derived before the
+account or the alias is recorded on chain. The EVM node returns the same aliases through its
+`tez_getTezosEthereumAddress` and `tez_getEthereumTezosAddress` RPCs.
+
+`@tezos-x/octez.js-utils` also exports `getEthereumAlias(address)`, which always uses the Horus
+formula, and the same `getTezosAlias`.
+
 ## Operation hashes
 
 A cross-runtime call is mirrored in the other runtime by a synthetic operation. To find it from the hash of the operation you sent, see [Tezos X cross-runtime operation hashes](utils#tezos-x-cross-runtime-operation-hashes).
