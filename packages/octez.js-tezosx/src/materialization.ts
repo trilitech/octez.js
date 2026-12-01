@@ -73,9 +73,12 @@ export function buildEvmAliasMaterialization(
     try {
       publicKeyHash = getPkhfromPk(publicKey);
     } catch (error) {
+      /* v8 ignore else -- @preserve */
       if (error instanceof ParameterValidationError) {
         throw new ParameterValidationError('Expected a valid Tezos public key', error.result);
       }
+      // getPkhfromPk reports every invalid key with a ParameterValidationError.
+      /* v8 ignore next -- @preserve */
       throw error;
     }
     if (publicKeyHash !== address) {

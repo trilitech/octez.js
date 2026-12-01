@@ -792,6 +792,8 @@ function readExpr(rd: Reader): Expr {
 
 function nextTransform(it: IterableIterator<ReadTransformFuncs>): ReadTransformFuncs {
   const a = it.next();
+  // The transform generators yield one transform per child, so `it` never runs out.
+  /* v8 ignore next -- @preserve */
   if (a.done) {
     throw new Error('REPORT ME: iterator is done');
   }

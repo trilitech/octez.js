@@ -66,9 +66,12 @@ export function getEthereumAlias(address: string, kernel: AliasKernel): Hex {
   try {
     decoded = b58DecodeAndCheckPrefix(address, aliasablePrefixes);
   } catch (error) {
+    /* v8 ignore else -- @preserve */
     if (error instanceof ParameterValidationError) {
       throw new InvalidAddressError(address, error.result);
     }
+    // b58DecodeAndCheckPrefix reports every invalid address with a ParameterValidationError.
+    /* v8 ignore next -- @preserve */
     throw error;
   }
 
