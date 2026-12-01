@@ -966,14 +966,17 @@ describe('HttpBackend', () => {
         });
         expect(mockFetch).toHaveBeenCalledTimes(1);
 
-        // 2. A 503 response whose body stream aborts/resets IS retried as a 503 gateway error
+        // 2. A 503 is retried from its status alone: its body, which would reset here, is not
+        //    read before the retry.
         mockFetch.mockClear();
+        const text = vi.fn(() => Promise.reject(econnreset()));
+        const json = vi.fn(() => Promise.reject(econnreset()));
         mockFetch
           .mockResolvedValueOnce({
             status: 503,
             statusText: 'Service Unavailable',
-            text: () => Promise.reject(econnreset()),
-            json: () => Promise.reject(econnreset()),
+            text,
+            json,
           } as unknown as Response)
           .mockResolvedValueOnce(mockResponse({ jsonBody: { ok: true } }));
         const result = await drainRetries(
@@ -984,6 +987,8 @@ describe('HttpBackend', () => {
         );
         expect(mockFetch).toHaveBeenCalledTimes(2);
         expect(result).toEqual({ ok: true });
+        expect(text).not.toHaveBeenCalled();
+        expect(json).not.toHaveBeenCalled();
       });
 
       it('does not retry 502 on non-allowlisted POST endpoint even if query contains allowlisted suffix', async () => {

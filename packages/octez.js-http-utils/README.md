@@ -69,11 +69,12 @@ is retried after the backoff. Missing or invalid headers use the exponential bac
 Past dates retry without a delay. Browsers can read this header only when the server exposes it
 through CORS.
 
-`HttpBackend` cancels the unused body of a response before retrying it. If the response ends the
-retry sequence, `HttpResponseError` still includes the response body when it can be read. The
-attempt timer is cleared before waiting: the timeout applies to each attempt, not to the whole
-request and retry sequence. A caller `signal` cancels any retry wait, after a status or a
-transport failure.
+`HttpBackend` discards the unused body of a retried response in the background, so that a quick
+response can leave the connection open for reuse. It cancels the read after 10 ms or 64 KiB; this
+does not delay the retry. If the response ends the retry sequence, `HttpResponseError` still
+includes the response body when it can be read. The attempt timer is cleared before waiting: the
+timeout applies to each attempt, not to the whole request and retry sequence. A caller `signal`
+cancels any retry wait, after a status or a transport failure.
 
 ## Disclaimer
 

@@ -217,6 +217,31 @@ const sleep = (ms: number, signal?: AbortSignal) =>
     waitSignal?.addEventListener('abort', onAbort, { once: true });
   });
 
+const retryBodyDrainLimit = 64 * 1024;
+const retryBodyDrainTimeoutMs = 10;
+
+// Reads and drops the body of a response that is retried, so that a small body that is already
+// there leaves the connection open for reuse. The read is cancelled after 64 KiB or 10 ms; it
+// runs in the background and never delays the retry.
+const discardRetryBody = async (body: ReadableStream<Uint8Array> | null): Promise<void> => {
+  if (!body) return;
+  const reader = body.getReader();
+  const cancel = () => void reader.cancel().catch(() => undefined);
+  const timer = setTimeout(cancel, retryBodyDrainTimeoutMs);
+  try {
+    let remaining = retryBodyDrainLimit;
+    while (remaining >= 0) {
+      const { done, value } = await reader.read();
+      if (done) return;
+      remaining -= Math.max(1, value.byteLength);
+    }
+  } finally {
+    clearTimeout(timer);
+    cancel();
+    reader.releaseLock();
+  }
+};
+
 const readBoundedBytes = async (
   response: Response,
   maxResponseBytes: number
@@ -450,8 +475,8 @@ export class HttpBackend {
             }));
             // The attempt is over: its deadline must not run during the wait.
             clearTimeout(t);
-            // A retried response has no diagnostic body to return to the caller.
-            void response.body?.cancel().catch(() => undefined);
+            // Draining a small, ready body preserves the connection without delaying the retry.
+            void discardRetryBody(response.body).catch(() => undefined);
             await sleep(retryDelayMs, signal);
             continue;
           }

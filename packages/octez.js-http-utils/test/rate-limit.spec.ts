@@ -49,9 +49,36 @@ it('retries without waiting for the unused 429 response body', async () => {
   const { HttpBackend } = await import('../src/octez.js-http-utils');
   const result = new HttpBackend().createRequest({ url: 'https://rpc.example/read' });
   await vi.advanceTimersByTimeAsync(1);
-  expect(cancel).toHaveBeenCalledOnce();
+  expect(cancel).not.toHaveBeenCalled();
   expect(fetch).toHaveBeenCalledTimes(2);
   await expect(result).resolves.toBe('ready');
+  await vi.advanceTimersByTimeAsync(9);
+  expect(cancel).toHaveBeenCalledOnce();
+});
+
+it.each([
+  { size: 64 * 1024, canceled: false },
+  { size: 64 * 1024 + 1, canceled: true },
+])('discards $size bytes from a retry response with a bounded read', async ({ size, canceled }) => {
+  const cancel = vi.fn();
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new Uint8Array(size));
+      if (!canceled) controller.close();
+    },
+    cancel,
+  });
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockResolvedValueOnce(new Response(stream, { status: 429, headers: { 'Retry-After': '0' } }))
+    .mockResolvedValueOnce(Response.json('ready'));
+  vi.stubGlobal('fetch', fetch);
+  const { HttpBackend } = await import('../src/octez.js-http-utils');
+  const result = new HttpBackend().createRequest({ url: 'https://rpc.example/read' });
+  await vi.advanceTimersByTimeAsync(1);
+  await expect(result).resolves.toBe('ready');
+  expect(cancel).toHaveBeenCalledTimes(canceled ? 1 : 0);
+  expect(vi.getTimerCount()).toBe(0);
 });
 
 it.each([
@@ -216,4 +243,105 @@ it.each([
   await vi.advanceTimersByTimeAsync(delay > 0 ? 1 : 0);
   await checked;
   expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+// octez.js retries 502, 503 and 504 too (see CLAUDE.md, http-utils divergence): the cases below
+// cover them, and the allowlisted POST endpoints, with the rate-limit rules above.
+it.each([502, 503, 504])('honors a short Retry-After on a %i', async (status) => {
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockResolvedValueOnce(new Response('busy', { status, headers: { 'Retry-After': '2' } }))
+    .mockResolvedValueOnce(Response.json('ready'));
+  vi.stubGlobal('fetch', fetch);
+  const { HttpBackend } = await import('../src/octez.js-http-utils');
+  const result = new HttpBackend().createRequest({ url: 'https://rpc.example/read' });
+  const checked = expect(result).resolves.toBe('ready');
+  await vi.advanceTimersByTimeAsync(1999);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(1);
+  await checked;
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+it.each([
+  { status: 502, header: '31' },
+  { status: 503, header: '99999999999999999999999999' },
+  { status: 504, header: 'Sun, 25 Oct 2026 00:00:31 GMT' },
+])(
+  'retries a $status after the backoff when its Retry-After $header is too long',
+  async ({ status, header }) => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(
+        new Response('maintenance', { status, headers: { 'Retry-After': header } })
+      )
+      .mockResolvedValueOnce(Response.json('ready'));
+    vi.stubGlobal('fetch', fetch);
+    const { HttpBackend } = await import('../src/octez.js-http-utils');
+    const result = new HttpBackend().createRequest({ url: 'https://rpc.example/read' });
+    const checked = expect(result).resolves.toBe('ready');
+    await vi.advanceTimersByTimeAsync(99);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    await checked;
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
+  }
+);
+it.each([502, 503, 504])('retries a %i without waiting for its unused body', async (status) => {
+  const cancel = vi.fn();
+  const stream = new ReadableStream<Uint8Array>({ cancel });
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockResolvedValueOnce(new Response(stream, { status, headers: { 'Retry-After': '0' } }))
+    .mockResolvedValueOnce(Response.json('ready'));
+  vi.stubGlobal('fetch', fetch);
+  const { HttpBackend } = await import('../src/octez.js-http-utils');
+  const result = new HttpBackend().createRequest({ url: 'https://rpc.example/read' });
+  await vi.advanceTimersByTimeAsync(1);
+  expect(cancel).not.toHaveBeenCalled();
+  expect(fetch).toHaveBeenCalledTimes(2);
+  await expect(result).resolves.toBe('ready');
+  await vi.advanceTimersByTimeAsync(9);
+  expect(cancel).toHaveBeenCalledOnce();
+});
+it('returns a 429 on an allowlisted POST at once when its Retry-After is too long', async () => {
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockResolvedValue(
+      new Response('rate limited', { status: 429, headers: { 'Retry-After': '31' } })
+    );
+  vi.stubGlobal('fetch', fetch);
+  const { HttpBackend } = await import('../src/octez.js-http-utils');
+  await expect(
+    new HttpBackend().createRequest({
+      url: 'https://rpc.example/chains/main/blocks/head/helpers/scripts/run_code',
+      method: 'POST',
+    })
+  ).rejects.toMatchObject({ status: 429, body: 'rate limited' });
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(vi.getTimerCount()).toBe(0);
+});
+it('retries a 503 on an allowlisted POST after the backoff when its Retry-After is too long', async () => {
+  vi.spyOn(Math, 'random').mockReturnValue(0);
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockResolvedValueOnce(
+      new Response('maintenance', { status: 503, headers: { 'Retry-After': '31' } })
+    )
+    .mockResolvedValueOnce(Response.json('ready'));
+  vi.stubGlobal('fetch', fetch);
+  const { HttpBackend } = await import('../src/octez.js-http-utils');
+  const result = new HttpBackend().createRequest(
+    {
+      url: 'https://rpc.example/chains/main/blocks/head/helpers/scripts/run_code',
+      method: 'POST',
+    },
+    { script: [] }
+  );
+  const checked = expect(result).resolves.toBe('ready');
+  await vi.advanceTimersByTimeAsync(100);
+  await checked;
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(fetch.mock.calls[1]?.[1]?.method).toBe('POST');
 });
