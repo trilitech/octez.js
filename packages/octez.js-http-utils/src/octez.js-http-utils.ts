@@ -415,21 +415,14 @@ export class HttpBackend {
 
         // Handle responses with status code >= 400
         if (response.status >= 400) {
-          let errorData = '';
-          try {
-            errorData = await readErrorResponse(response);
-          } catch {
-            // If reading the error body fails (e.g. socket reset or timeout mid-error-body),
-            // preserve the HTTP status so the status-based retry policy still governs.
-            errorData = response.statusText || '';
-          }
           // Retry transient errors (429/502/503/504) for retriable requests,
           // instead of failing the caller on a momentary node/proxy blip or a
           // rate limit the server itself expects to be retried. A Retry-After
           // longer than 30 seconds or than the request timeout cannot be honoured
           // within the caller's time budget: a rate limit (429) is then returned as
           // an error at once, while a gateway error (502/503/504) ignores the header
-          // and uses the backoff, as for a missing header.
+          // and uses the backoff, as for a missing header. The decision uses only the
+          // status and headers: a retried response's body is not read.
           const retryAfterHeaderMs = retryAfterDelay(response.headers?.get?.('Retry-After'));
           const retryAfterTooLong =
             retryAfterHeaderMs !== undefined &&
@@ -457,8 +450,18 @@ export class HttpBackend {
             }));
             // The attempt is over: its deadline must not run during the wait.
             clearTimeout(t);
+            // A retried response has no diagnostic body to return to the caller.
+            void response.body?.cancel().catch(() => undefined);
             await sleep(retryDelayMs, signal);
             continue;
+          }
+          let errorData = '';
+          try {
+            errorData = await readErrorResponse(response);
+          } catch {
+            // If reading the error body fails (e.g. socket reset or timeout mid-error-body),
+            // keep the HTTP status and status text for the error.
+            errorData = response.statusText || '';
           }
           traceHttp(() => ({
             stage: 'response-error',

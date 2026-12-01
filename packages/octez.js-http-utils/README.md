@@ -69,9 +69,11 @@ is retried after the backoff. Missing or invalid headers use the exponential bac
 Past dates retry without a delay. Browsers can read this header only when the server exposes it
 through CORS.
 
-The attempt timer is cleared before waiting. The timeout applies to each attempt, not to the
-whole request and retry sequence. A caller `signal` cancels the wait. If the error body cannot be
-read, the response status and `Retry-After` header still govern the decision.
+`HttpBackend` cancels the unused body of a response before retrying it. If the response ends the
+retry sequence, `HttpResponseError` still includes the response body when it can be read. The
+attempt timer is cleared before waiting: the timeout applies to each attempt, not to the whole
+request and retry sequence. A caller `signal` cancels any retry wait, after a status or a
+transport failure.
 
 ## Disclaimer
 
