@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { vi } from 'vitest';
 import { CID } from 'multiformats/cid';
 import { create as createDigest } from 'multiformats/hashes/digest';
-import { InvalidUriError } from '../../src/errors';
+import { InvalidContractMetadataError, InvalidUriError } from '../../src/errors';
 import { IpfsHttpHandler } from '../../src/handlers/ipfs-handler';
 import { MetadataProvider } from '../../src/metadata-provider';
 import {
@@ -116,6 +116,33 @@ describe('IPFS metadata integrity and compatible retrieval', () => {
       ).rejects.toThrow();
     }
   );
+
+  it('rejects a non-positive or non-finite gateway timeout', () => {
+    for (const timeout of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => new IpfsHttpHandler('gateway.example.com', timeout)).toThrow(RangeError);
+    }
+  });
+
+  it('rejects content that matches its CID but is not JSON', async () => {
+    const bytes = Buffer.from('not json');
+    const digest = createDigest(0x12, createHash('sha256').update(bytes).digest());
+    const block = {
+      cid: CID.createV1(0x55, digest).toString(),
+      cidHex: '',
+      hex: bytes.toString('hex'),
+      links: [],
+    };
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) =>
+      Promise.resolve(gatewayResponse(input, init, [block]))
+    );
+    const error = await provider
+      .provideMetadata(contract, `ipfs://${block.cid}`, context)
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(InvalidContractMetadataError);
+    expect((error as Error).message).toContain(
+      `Unable to parse verified metadata from ipfs://${block.cid} as JSON.`
+    );
+  });
 
   it('rejects a missing directory entry instead of accepting gateway JSON', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) =>
