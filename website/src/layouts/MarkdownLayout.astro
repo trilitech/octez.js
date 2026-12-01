@@ -84,6 +84,9 @@ const articleJsonLd = {
     <title>{pageTitle}</title>
     <meta name="description" content={pageDescription} />
     <link rel="canonical" href={canonicalHref} />
+    {isDocsPage && currentSlug && (
+      <link rel="alternate" type="text/markdown" href={`${base}docs/${currentSlug}.md`} />
+    )}
 
     <!-- Prevent indexing of old/next versions -->
     {(isOldVersion || isNextVersion) && <meta name="robots" content="noindex, follow" />}
