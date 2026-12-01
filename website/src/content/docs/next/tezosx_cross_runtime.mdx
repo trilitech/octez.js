@@ -169,8 +169,11 @@ checksum. Add `publicKey` (the raw or uncompressed secp256k1 public key, in hex)
 owned account that the kernel cannot recognize as native from its state; the builder checks that
 the key hashes to the address.
 
-Both builders validate their input offline but cannot tell whether the kernel will accept the
-call: estimate or simulate it on the target network before signing.
+Both builders validate their input offline (address, key, and the match between them), before
+encoding the call. They cannot tell whether the kernel will accept it: for example, the EVM
+precompiles and the NAC gateway cannot have an alias materialized. Estimate or simulate the call
+on the target network before signing. The calls have zero value, but the sender still pays fees,
+and the first creation of a KT1 alias can also burn storage.
 
 ## Operation hashes
 
