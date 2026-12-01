@@ -158,7 +158,7 @@ If you implement `RpcClientInterface` yourself, `checkProof`, `aggregatePublicKe
 `aggregateSignatures` and `thresholdSignatures` are required members since octez.js 25.1.0:
 add them, for example by forwarding to an `RpcClient`, or the implementation no longer compiles.
 
-## Rate limits
+## Retries and rate limits
 
 Public RPC nodes often limit the number of requests per client, and answer HTTP `429 Too Many
 Requests` above the limit. The RPC client retries such a response once by default, after the delay
@@ -167,8 +167,25 @@ exponential backoff when there is no valid header. A `Retry-After` longer than 3
 longer than the request timeout, is not waited for: the call fails at once with an
 `HttpResponseError` of status `429`.
 
+The same retry covers two other kinds of short failures: HTTP `502`, `503` and `504` from a
+gateway or proxy in front of the node, and transport failures such as a reset connection or a DNS
+error. A gateway error also honors a short `Retry-After`, but when the delay is too long, the
+client ignores it and retries after the backoff instead of failing. TLS errors are not retried, and
+neither is a call that reaches its request timeout (`HttpTimeoutError`); a connection that times
+out at the socket level (`ETIMEDOUT`) is retried. Read requests (`GET`) are retried, and among `POST` requests only those that are
+safe to send twice: forging, preapplication, the `/helpers/scripts/` endpoints (simulation,
+`run_code`, `pack_data`, …) and injection. One budget covers all retries of a call.
+
+A retried injection can report an error for an operation that the node accepted. When the
+connection breaks after the first request reached the node, the retry may get an error such as
+`async_injection_failed`, although the operation is in the mempool. If an injection fails after
+a transport error, look for the operation on chain before you report it as failed or sign it
+again.
+
 Set `OCTEZJS_HTTP_RETRY_COUNT` to change the number of retries, or to `0` to turn them off.
-`OCTEZJS_HTTP_RETRY_BASE_MS` sets the base delay of the backoff (100 ms by default). In a browser,
+`OCTEZJS_HTTP_RETRY_BASE_MS` sets the base delay of the backoff (100 ms by default). Both are read
+once, when `@tezos-x/octez.js-http-utils` is loaded: changing them later has no effect. Aborting
+a request through its `signal` also ends a pending retry wait. In a browser,
 the client can read `Retry-After` only if the node exposes the header through CORS
 (`Access-Control-Expose-Headers`); otherwise it uses the backoff.
 
