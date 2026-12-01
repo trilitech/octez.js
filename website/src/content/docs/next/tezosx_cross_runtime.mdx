@@ -175,6 +175,31 @@ precompiles and the NAC gateway cannot have an alias materialized. Estimate or s
 on the target network before signing. The calls have zero value, but the sender still pays fees,
 and the first creation of a KT1 alias can also burn storage.
 
+## Moving from Ganesha to Horus
+
+Etherlink 8 (the Horus kernel) changes how some aliases are computed. When a network you use moves
+from Ganesha to Horus:
+
+- **Recompute the EVM aliases of `tz1`, `tz2` and `tz3` accounts.** Horus gives them a new,
+  recoverable alias, different from their Ganesha alias. Do not reuse aliases computed or stored
+  for Ganesha: call `getEthereumAlias(address, 'horus')`.
+- **Nothing moves to the new alias.** What the Ganesha alias of an account holds or was granted
+  (tez, ERC-20 balances, NFTs, allowances) stays at that EVM address: the new alias starts
+  without it. Check with each contract or service how to recover or grant it again.
+- **Key stored aliases by network and kernel.** The same address has different aliases on a
+  Ganesha network and on a Horus network: an alias saved without the network and kernel it was
+  computed for cannot be told apart later.
+- **Other aliases do not change.** The EVM alias of a `tz4`, `tz5` or `KT1` address, and the KT1
+  alias of an EVM address (`getTezosAlias`), are computed the same way on both kernels.
+- **Pick the kernel per network.** Pass the kernel that the target network runs. To check it,
+  compare `getEthereumAlias` with the alias that the network's EVM node returns for a `tz1`
+  address (`tez_getTezosEthereumAddress`).
+- **Materialization needs Horus.** `buildEvmAliasMaterialization` and
+  `buildTezosAliasMaterialization` target the Horus gateways.
+
+`getEthereumAlias(address)` of `@tezos-x/octez.js-utils` takes no kernel: it always uses the Horus
+formula.
+
 ## Operation hashes
 
 A cross-runtime call is mirrored in the other runtime by a synthetic operation. To find it from the hash of the operation you sent, see [Tezos X cross-runtime operation hashes](utils#tezos-x-cross-runtime-operation-hashes).
