@@ -132,6 +132,46 @@ account or the alias is recorded on chain. The EVM node returns the same aliases
 `@tezos-x/octez.js-utils` also exports `getEthereumAlias(address)`, which always uses the Horus
 formula, and the same `getTezosAlias`.
 
+## Materializing an alias
+
+On an Etherlink Horus kernel, an alias can also be recorded on chain (materialized) before it is
+used. The gateways create it on request; an alias that already exists is left untouched. Two
+builders prepare the unsigned, zero-value calls:
+
+```js
+import {
+  buildEvmAliasMaterialization,
+  buildTezosAliasMaterialization,
+} from '@tezos-x/octez.js-tezosx';
+
+// EVM alias of a Michelson account: an EVM transaction to the NAC precompile
+const evmTransaction = buildEvmAliasMaterialization({
+  kind: 'implicit',
+  address: 'tz1KqTpEZ7Yob7QbPE4Hy4Wo8fHG8LhKxZSx',
+  publicKey: 'edpkuBknW28nW72KG6RoHtYW7p12T6GKc7nAbwYX5m8Wd9sDVC9yav',
+});
+const gas = await publicClient.estimateGas({ account: evmSender, ...evmTransaction });
+await walletClient.sendTransaction({ ...evmTransaction, gas });
+
+// KT1 alias of an EVM account: a transfer to the NAC gateway's `materialize_alias` entrypoint
+const tezosTransfer = buildTezosAliasMaterialization({ address: evmAddress });
+await Tezos.estimate.transfer(tezosTransfer);
+const op = await Tezos.wallet.transfer(tezosTransfer).send();
+```
+
+For `buildEvmAliasMaterialization`, an implicit account (`tz1` to `tz4`) must come with its own
+public key: the builder checks that the key matches the address. A Michelson contract is given as
+`{ kind: 'contract', address: 'KT1…' }`, without a key; the gateway checks on chain that the
+contract is native to the Michelson runtime.
+
+For `buildTezosAliasMaterialization`, give the EVM address in lowercase or with its EIP-55
+checksum. Add `publicKey` (the raw or uncompressed secp256k1 public key, in hex) for an externally
+owned account that the kernel cannot recognize as native from its state; the builder checks that
+the key hashes to the address.
+
+Both builders validate their input offline but cannot tell whether the kernel will accept the
+call: estimate or simulate it on the target network before signing.
+
 ## Operation hashes
 
 A cross-runtime call is mirrored in the other runtime by a synthetic operation. To find it from the hash of the operation you sent, see [Tezos X cross-runtime operation hashes](utils#tezos-x-cross-runtime-operation-hashes).
