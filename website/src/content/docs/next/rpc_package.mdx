@@ -158,6 +158,20 @@ If you implement `RpcClientInterface` yourself, `checkProof`, `aggregatePublicKe
 `aggregateSignatures` and `thresholdSignatures` are required members since octez.js 25.1.0:
 add them, for example by forwarding to an `RpcClient`, or the implementation no longer compiles.
 
+## Rate limits
+
+Public RPC nodes often limit the number of requests per client, and answer HTTP `429 Too Many
+Requests` above the limit. The RPC client retries such a response once by default, after the delay
+the node gives in its `Retry-After` header (in seconds or as an HTTP date), or after a short
+exponential backoff when there is no valid header. A `Retry-After` longer than 30 seconds, or
+longer than the request timeout, is not waited for: the call fails at once with an
+`HttpResponseError` of status `429`.
+
+Set `OCTEZJS_HTTP_RETRY_COUNT` to change the number of retries, or to `0` to turn them off.
+`OCTEZJS_HTTP_RETRY_BASE_MS` sets the base delay of the backoff (100 ms by default). In a browser,
+the client can read `Retry-After` only if the node exposes the header through CORS
+(`Access-Control-Expose-Headers`); otherwise it uses the backoff.
+
 ## Full documentation
 
 You can find the full documentation at the following address: [https://octez-js.tezos.com/typedoc/classes/_tezos-x_octez.js-rpc.RpcClient.html](https://octez-js.tezos.com/typedoc/classes/_tezos-x_octez.js-rpc.RpcClient.html)
