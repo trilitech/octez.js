@@ -188,6 +188,14 @@ values below even if upstream's diff says otherwise, and say so in the commit bo
   retriable (`4da7ea5a3`, `698efc2cd`). Taquito only added `502/503/504` with an explicit endpoint
   list (`2e42c5a18`); we ported its error-body fallback and tests, not its retry rewrite. Tests
   asserting exact call counts for `429`/`503` (e.g. Taquito `f892c0117`) don't apply.
+  Taquito's later GET-only `429` retry (`c7683166f`..`49563bb8a`, adapted from ours) was reworked
+  onto our policy (D10 of the rc1 batch): we took its strict `Retry-After` parser, the error
+  instead of a clamp above 30 s, no body read before a retry (bounded drain instead), timers
+  cleared before waits and the abort wrapper. The error above the cap is for `429` only: on
+  `502/503/504` (where upstream ignores `Retry-After`) a too-long delay is ignored and the backoff
+  is used (review finding F10 of the rc1 batch). Our cap stays min(30 s, request timeout), so its
+  tests using `new HttpBackend(100)` with long delays, or asserting that POST `429` is never
+  retried, are adapted (POST cases use a path outside our allowlist).
 - **Timelock seeds Miller-Rabin witnesses from the caller's `rng`** (`4fb1ea819`). Upstream tests
   with a scripted RNG must serve the extra 4-byte witness draws from the platform RNG (done in
   the `48e70b797` port).
@@ -225,6 +233,14 @@ values below even if upstream's diff says otherwise, and say so in the commit bo
   them. The tezosx `package.json` metadata (repository, homepage, maintainers), `version.ts`
   and `@module` header are ours. The synthetic-hash helpers of utils are our original
   (`257d8e3be`, #113): keep them when upstream changes its adaptation, and port its tests only.
+  The tezosx alias helpers (`getEthereumAlias(address, kernel)`, `getTezosAlias`) port our utils
+  `src/alias.ts`; the utils functions stay and are not deprecated (D11 of the rc1 batch). Upstream
+  NOTICE lines naming contributors or PRs are not taken. `@tezos-x/octez.js-tezosx` is not on npm
+  yet: don't port upstream text about its published beta until it is.
+- **Confirmation keeps our negative-level guard** (`19637da41`): when upstream changes the
+  backfill of missed levels in `operations.ts`, start it at max(previous head + 1, 0). Since
+  `cbb3e9e87`, test blocks need valid block hashes and predecessors (missed levels are read as
+  `<head hash>~<n>`).
 - **Taquito release syncs are skipped** (`chore: sync repo … after vX release`): our version
   follows the Octez node.
 - **Rebranded test data stays rebranded**: when an upstream test hashes its `Taquito
