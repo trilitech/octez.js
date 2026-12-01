@@ -478,6 +478,21 @@ describe('HttpBackend', () => {
         expect(result).toEqual({ ok: true });
       });
 
+      it('does not wait before a retry when the caller aborted during the attempt', async () => {
+        const controller = new AbortController();
+        const reason = new Error('caller cancelled');
+        mockFetch.mockImplementationOnce(() => {
+          controller.abort(reason);
+          return Promise.resolve(
+            mockResponse({ status: 429, statusText: 'Too Many Requests', body: 'slow down' })
+          );
+        });
+        await expect(
+          backend.createRequest({ url: 'https://rpc.example.com/', signal: controller.signal })
+        ).rejects.toBe(reason);
+        expect(mockFetch).toHaveBeenCalledTimes(1);
+      });
+
       it('waits the Retry-After delay (seconds form) before retrying a 429', async () => {
         mockFetch
           .mockResolvedValueOnce(
