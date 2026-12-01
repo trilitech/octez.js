@@ -345,52 +345,6 @@ saplingToolkit.prepareSaplingTransaction([{
 })
 .catch((error) =&gt; console.log(`Error: ${(error)}`));
 </code></pre>
-<h2 id="custom-bound-data">Custom bound data</h2>
-<p>The <code>SaplingToolkit</code> encodes the bound data the way the shielded-tez contract expects. For a contract whose bound data is different, <code>@tezos-x/octez.js-sapling</code> also exports the lower-level <code>SaplingTransactionBuilder</code> and <code>SaplingForger</code>. Your application encodes the bound data for its contract and passes the same bytes to the builder and to the forger:</p>
-<pre><code class="language-ts">import { RpcReadAdapter, TezosToolkit } from &#39;@tezos-x/octez.js&#39;;
-import { packDataBytes } from &#39;@tezos-x/octez.js-michel-codec&#39;;
-import {
-  InMemorySpendingKey,
-  SaplingForger,
-  SaplingTransactionBuilder,
-  initSapling,
-} from &#39;@tezos-x/octez.js-sapling&#39;;
-import BigNumber from &#39;bignumber.js&#39;;
-
-await initSapling(); // load the proving parameters before building proofs
-
-const Tezos = new TezosToolkit(&#39;https://rpc.shadownet.teztnets.com&#39;);
-const saplingSigner = new InMemorySpendingKey(&#39;sask27SLmU9herddHz4qFJBLMjWYMbJF8RtS579w9ej9mfCYK7VUdyCJPHK8AzW9zMsopGZEkYeNjAY7Zz1bkM7CGu8eKLzrjBLTMC5wWJDhxiK91ahA29rhDRsHdJDV2u2jFwb2MNUix8JW7sAkAqYVaJpCehTBPgRQ1KqKwqqUaNmuD8kazd4Q8MCWmgbWs21Yuomdqyi9FLigjRp7oY4m5adaVU19Nj1AHvsMY2tePeU2L&#39;);
-const forger = new SaplingForger();
-const builder = new SaplingTransactionBuilder(
-  { saplingSigner },
-  forger,
-  { contractAddress: &#39;KT1...&#39;, memoSize: 8 },
-  new RpcReadAdapter(Tezos.rpc)
-);
-
-// Example of contract-specific bound data: a packed recipient address
-const boundData = Buffer.from(
-  packDataBytes({ string: &#39;tz1...&#39; }, { prim: &#39;address&#39; }).bytes,
-  &#39;hex&#39;
-);
-const amount = new BigNumber(1000000); // in base units
-
-// Shielded deposit
-const deposit = await builder.createShieldedTx(saplingParams, amount, boundData);
-
-// Private transfer or withdrawal (an empty list of recipients withdraws)
-const spend = await builder.createSaplingTx([], amount, boundData, chosenInputs);
-const transaction = forger.forgeSaplingTransaction({ ...spend, root, boundData });
-</code></pre>
-<p>Your application supplies what the toolkit would otherwise work out for you:</p>
-<ul>
-<li>the recipients (<code>saplingParams</code>), with amounts in base units, as a <code>BigNumber</code> or another <code>BigNumber.Value</code>; amounts are not converted from tez to mutez;</li>
-<li>the spendable inputs to use (<code>chosenInputs</code>), with their total value, which must cover the amount;</li>
-<li>the Sapling root of the state the inputs were selected from (<code>root</code>).</li>
-</ul>
-<p><code>SaplingToolkit.prepareUnshieldedTransaction</code> keeps its own encoding of the recipient key hash. The low-level builder does not validate recipients and does not select inputs: both are left to your application. In particular, <code>createSaplingTx</code> does not check that the selected inputs cover the amount, as the toolkit does. A withdrawal that spends inputs always creates a payback note, even when its value is zero.</p>
-<p>The types used by these methods (<code>Input</code>, <code>SaplingTransactionParams</code>, <code>SaplingContractDetails</code>, <code>SaplingTransaction</code> and <code>SaplingTransactionInputSelection</code>) are exported as well.</p>
 <h2 id="how-to-prepare-an-unshielded-transaction">How to prepare an unshielded transaction?</h2>
 <p>An unshielded transaction allows sending tokens from an address (zet) to a Tezos address (tz1, tz2, tz3). The <code>prepareUnshieldedTransaction</code> method of the <code>SaplingToolkit</code> takes a single <code>ParametersUnshieldedTransaction</code>.</p>
 <p>The <code>ParametersUnshieldedTransaction</code> is an object made of:</p>
@@ -443,6 +397,52 @@ saplingToolkit.prepareUnshieldedTransaction({
 })
 .catch((error) =&gt; console.log(`Error: ${(error)}`));
 </code></pre>
+<h2 id="custom-bound-data">Custom bound data</h2>
+<p>The <code>SaplingToolkit</code> encodes the bound data the way the shielded-tez contract expects. For a contract whose bound data is different, <code>@tezos-x/octez.js-sapling</code> also exports the lower-level <code>SaplingTransactionBuilder</code> and <code>SaplingForger</code>. Your application encodes the bound data for its contract and passes the same bytes to the builder and to the forger:</p>
+<pre><code class="language-ts">import { RpcReadAdapter, TezosToolkit } from &#39;@tezos-x/octez.js&#39;;
+import { packDataBytes } from &#39;@tezos-x/octez.js-michel-codec&#39;;
+import {
+  InMemorySpendingKey,
+  SaplingForger,
+  SaplingTransactionBuilder,
+  initSapling,
+} from &#39;@tezos-x/octez.js-sapling&#39;;
+import BigNumber from &#39;bignumber.js&#39;;
+
+await initSapling(); // load the proving parameters before building proofs
+
+const Tezos = new TezosToolkit(&#39;https://rpc.shadownet.teztnets.com&#39;);
+const saplingSigner = new InMemorySpendingKey(&#39;sask27SLmU9herddHz4qFJBLMjWYMbJF8RtS579w9ej9mfCYK7VUdyCJPHK8AzW9zMsopGZEkYeNjAY7Zz1bkM7CGu8eKLzrjBLTMC5wWJDhxiK91ahA29rhDRsHdJDV2u2jFwb2MNUix8JW7sAkAqYVaJpCehTBPgRQ1KqKwqqUaNmuD8kazd4Q8MCWmgbWs21Yuomdqyi9FLigjRp7oY4m5adaVU19Nj1AHvsMY2tePeU2L&#39;);
+const forger = new SaplingForger();
+const builder = new SaplingTransactionBuilder(
+  { saplingSigner },
+  forger,
+  { contractAddress: &#39;KT1...&#39;, memoSize: 8 },
+  new RpcReadAdapter(Tezos.rpc)
+);
+
+// Example of contract-specific bound data: a packed recipient address
+const boundData = Buffer.from(
+  packDataBytes({ string: &#39;tz1...&#39; }, { prim: &#39;address&#39; }).bytes,
+  &#39;hex&#39;
+);
+const amount = new BigNumber(1000000); // in base units
+
+// Shielded deposit
+const deposit = await builder.createShieldedTx(saplingParams, amount, boundData);
+
+// Private transfer or withdrawal (an empty list of recipients withdraws)
+const spend = await builder.createSaplingTx([], amount, boundData, chosenInputs);
+const transaction = forger.forgeSaplingTransaction({ ...spend, root, boundData });
+</code></pre>
+<p>Your application supplies what the toolkit would otherwise work out for you:</p>
+<ul>
+<li>the recipients (<code>saplingParams</code>), with amounts in base units, as a <code>BigNumber</code> or another <code>BigNumber.Value</code>; amounts are not converted from tez to mutez;</li>
+<li>the spendable inputs to use (<code>chosenInputs</code>), with their total value, which must cover the amount;</li>
+<li>the Sapling root of the state the inputs were selected from (<code>root</code>).</li>
+</ul>
+<p><code>SaplingToolkit.prepareUnshieldedTransaction</code> keeps its own encoding of the recipient key hash. The low-level builder does not validate recipients and does not select inputs: both are left to your application. In particular, <code>createSaplingTx</code> does not check that the selected inputs cover the amount, as the toolkit does. A withdrawal that spends inputs always creates a payback note, even when its value is zero.</p>
+<p>The types used by these methods (<code>Input</code>, <code>SaplingTransactionParams</code>, <code>SaplingContractDetails</code>, <code>SaplingTransaction</code> and <code>SaplingTransactionInputSelection</code>) are exported as well.</p>
 <h1 id="saplingtransactionviewer">SaplingTransactionViewer</h1>
 <p>We don’t require the spending key to retrieve the balance and transaction history. It can be done using the viewing key and the SaplingTransactionViewer class.</p>
 <p>The constructor of the <code>SaplingTransactionViewer</code> takes the following properties:</p>

@@ -37,7 +37,7 @@ const Tezos = new TezosToolkit(&#39;https://rpc.shadownet.teztnets.com&#39;);
 <p>This object exposes different methods we are going to use to set up our wallet. TZIP-10 has become the official standard of communication and interaction between wallets and dapps, so let’s start with the <code>@tezos-x/octez.js-dapp-wallet</code> package that implements this standard!</p>
 <h3 id="--tzip-10-wallet">- TZIP-10 wallet</h3>
 <p>The <code>BeaconWallet</code> is a package implementing the TZIP-10 standard that describes the communication between a dapp (decentralized application on Tezos) and a wallet (e.g., a browser extension). The Beacon wallet works with any wallet that supports the TZIP-10 standard (for example, the Beacon extension, Temple, or Kukai). This package is the recommended way of connecting your dapp to a wallet. In addition to being future-proof, it gives your users the freedom to choose the wallet they want.</p>
-<p>Under the hood, octez.connect picks a transport for each wallet: browser extensions (such as Temple) communicate locally through <code>postMessage</code>, peer-to-peer wallets (such as Kukai web) go through Matrix relay nodes, and WalletConnect wallets (such as Kukai iOS) use WalletConnect v2. octez.js provides a curated list of Matrix nodes, which you can extend or override with the <code>matrixNodes</code> option. WalletConnect is enabled by default with a shared ecosystem <code>projectId</code>; <code>walletConnectOptions</code> sets your own <code>projectId</code> and does not replace the Matrix or extension transports.</p>
+<p>Under the hood, octez.connect picks a transport for each wallet: browser extensions (such as Temple) communicate locally through <code>postMessage</code>, peer-to-peer wallets (such as Kukai web) go through Matrix relay nodes, and WalletConnect wallets (such as Kukai iOS) use WalletConnect v2. octez.js provides a curated list of Matrix nodes, which you can extend or override with the <code>matrixNodes</code> option. WalletConnect is enabled by default with a shared ecosystem <code>projectId</code>; <code>walletConnectOptions</code> sets your own <code>projectId</code> and does not replace the Matrix or extension transports. This is different from the separate <a href="/octez.js/pr-177/docs/next/walletconnect"><code>@tezos-x/octez.js-wallet-connect</code></a> package, a WalletConnect-only wallet provider that requires your own <code>projectId</code>.</p>
 <p>First, the <code>BeaconWallet</code> class must be imported:</p>
 <pre><code class="language-js">import { BeaconWallet } from &#39;@tezos-x/octez.js-dapp-wallet&#39;;
 </code></pre>
@@ -127,10 +127,12 @@ the session only partially torn down. Use <code>disconnect()</code> for logout a
 for account switching.</p></div></div>
 <h3 id="subscribing-to-events">Subscribing to events</h3>
 <p>While your dApp is connected to the wallet, different events can happen on the wallet side. A reactive dApp can subscribe to these events and update the UI to create a good user experience.
-The different types of events are defined in the type <code>BeaconEvent</code> that can be imported from <code>&quot;@airgap/beacon-sdk&quot;</code>. Some of the events are: <code>ACTIVE_ACCOUNT_SET</code>, <code>PAIR_SUCCESS</code>, <code>SIGN_REQUEST_SUCCESS</code>.
+The different types of events are defined in the type <code>BeaconEvent</code> that can be imported from <code>&quot;@tezos-x/octez.js-dapp-wallet&quot;</code>. Some of the events are: <code>ACTIVE_ACCOUNT_SET</code>, <code>PAIR_SUCCESS</code>, <code>SIGN_REQUEST_SUCCESS</code>.
 To see all possible events, please check out the <a href="https://typedocs.walletbeacon.io/enums/beaconevent.html">BeaconEvent in Beacon SDK documentation</a>.</p>
 <p>You can subscribe to any of these events as follows:</p>
-<pre><code class="language-ts">await wallet.client.subscribeToEvent(BeaconEvent.ACTIVE_ACCOUNT_SET, (data) =&gt; {
+<pre><code class="language-ts">import { BeaconEvent } from &quot;@tezos-x/octez.js-dapp-wallet&quot;;
+
+await wallet.client.subscribeToEvent(BeaconEvent.ACTIVE_ACCOUNT_SET, (data) =&gt; {
   // logic to update the active account in your dApp&#39;s UI
   console.log(data.address);
 });
