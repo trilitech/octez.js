@@ -188,6 +188,9 @@ Releases up to v25.0.0 are described in the
   forms; other values fall back to the exponential backoff. A delay above 30 seconds now returns the
   HTTP error of a rate limit (429) instead of being shortened to 30 seconds and retried early; a
   gateway error (502, 503 or 504) ignores such a delay and is retried after the backoff (#183).
+- **http-utils**: a retried error response (HTTP 429, 502, 503 or 504) is no longer read before the
+  retry: its body is discarded, so a slow or large error body does not delay the retry or count
+  against the attempt timeout (#183).
 
 ### Dependencies
 
