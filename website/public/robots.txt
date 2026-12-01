@@ -2,3 +2,7 @@ User-agent: *
 Allow: /
 
 Sitemap: https://octez-js.tezos.com/sitemap-index.xml
+
+# Documentation for LLMs: https://octez-js.tezos.com/llms.txt (index) and
+# https://octez-js.tezos.com/llms-full.txt (full text). Each docs page is also served as
+# Markdown at its URL plus .md.

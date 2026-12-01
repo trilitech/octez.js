@@ -2,13 +2,22 @@ import fs from "node:fs";
 import path from "node:path";
 import url from "node:url";
 import { sidebarConfig, getAllDocSlugs } from "../config/docs-sidebar.mjs";
+import { DEFAULT_VERSION } from "../config/versions.mjs";
 
 const __filename = url.fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const projectRoot = path.resolve(__dirname, "..");
 const docsRoot = path.join(projectRoot, "content", "docs", "next");
+const defaultRoot = path.join(projectRoot, "content", "docs", DEFAULT_VERSION);
 const outputPath = path.join(projectRoot, "..", "public", "llms.txt");
+
+// Same defaults as astro.config.mjs (site URL and base path)
+const basePath = process.env.BASE_PATH || "/";
+const siteUrl = new URL(
+  basePath.endsWith("/") ? basePath : `${basePath}/`,
+  process.env.SITE_URL || "https://octez-js.tezos.com"
+).href;
 
 // Extract title from MDX frontmatter
 function extractTitle(content) {
@@ -42,70 +51,65 @@ function generateLlmsTxt() {
     (slug) => !sidebarSlugs.has(slug)
   );
 
-  // Generate output
-  let output = `# octez.js Documentation
+  // Links go to the Markdown version of the page (<page URL>.md), in the default (released)
+  // version when the page exists there, else in `next`.
+  const pageVersion = (slug) =>
+    fs.existsSync(path.join(defaultRoot, `${slug}.mdx`)) ||
+    fs.existsSync(path.join(defaultRoot, `${slug}.md`))
+      ? DEFAULT_VERSION
+      : "next";
+  const link = (slug) => {
+    const version = pageVersion(slug);
+    // The title of the linked version of the page
+    const file = ["mdx", "md"]
+      .map((ext) => path.join(version === "next" ? docsRoot : defaultRoot, `${slug}.${ext}`))
+      .find((f) => fs.existsSync(f));
+    const title = extractTitle(fs.readFileSync(file, "utf-8")) || slug;
+    const note = version === "next" ? ": unreleased, documents the next version" : "";
+    return `- [${title}](${siteUrl}docs/${version}/${slug}.md)${note}\n`;
+  };
 
-> Official documentation for octez.js, a TypeScript library for building DApps on the Tezos blockchain.
+  // Format: https://llmstxt.org (title, summary, details, then sections of links)
+  let output = `# octez.js
 
-This file lists all documentation pages available at https://octez-js.tezos.com. Use this to understand the documentation structure and find relevant pages.
+> octez.js is a TypeScript library suite for development on the Tezos blockchain: reading chain
+> data, preparing, signing and sending operations, calling smart contracts, and connecting dApps
+> to wallets. Its packages are published on npm under \`@tezos-x/octez.js\` and
+> \`@tezos-x/octez.js-*\`.
 
-## URL Structure
+The documentation is at ${siteUrl}docs. Each page is versioned:
+\`/docs/{version}/{page}\`. The default version is \`${DEFAULT_VERSION}\`; \`next\` documents the unreleased version.
 
-Documentation pages follow this pattern:
-- \`/docs/{version}/{page}\` - Versioned documentation
-- Example: \`/docs/0.9.0/quick_start\` or \`/docs/0.9.0/making_transfers\`
-
-The default version is \`0.9.0\`. The \`next\` version contains unreleased documentation.
-
-## Documentation Pages
+Every page is also available as Markdown: append \`.md\` to its URL (for example
+${siteUrl}docs/${DEFAULT_VERSION}/quick_start.md). The whole documentation of version
+\`${DEFAULT_VERSION}\` is in one file: ${siteUrl}llms-full.txt.
 
 `;
 
-  // Output each category from sidebar config
+  // One section per sidebar category
   for (const category of sidebarConfig) {
-    output += `### ${category.name}\n`;
-
+    let section = "";
     for (const item of category.items) {
-      if (typeof item === "string") {
-        const info = docInfo.get(item);
-        if (info) {
-          output += `- \`${item}\` - ${info.title}\n`;
-        }
-      } else if (item.items) {
-        // Subcategory
-        output += `- **${item.title}**\n`;
-        for (const subItem of item.items) {
-          const info = docInfo.get(subItem);
-          if (info) {
-            output += `  - \`${subItem}\` - ${info.title}\n`;
-          }
-        }
+      const slugs = typeof item === "string" ? [item] : item.items ?? [];
+      for (const slug of slugs) {
+        if (docInfo.has(slug)) section += link(slug);
       }
     }
-
-    output += "\n";
+    if (section) output += `## ${category.name}\n\n${section}\n`;
   }
 
-  // Output uncategorized if any
-  if (uncategorized.length > 0) {
-    output += `### Other\n`;
-    for (const slug of uncategorized.sort()) {
-      const info = docInfo.get(slug);
-      if (info) {
-        output += `- \`${slug}\` - ${info.title}\n`;
-      }
-    }
-    output += "\n";
+  output += `## API reference
+
+- [TypeDoc API reference](${siteUrl}typedoc): the reference of every exported symbol
+
+## Optional
+
+`;
+  for (const slug of uncategorized.sort()) {
+    output += link(slug);
   }
-
-  output += `## API Reference
-
-TypeDoc-generated API documentation is available at \`/typedoc\`.
-
-## Resources
-
-- GitHub: https://github.com/trilitech/octez.js
-- npm: https://www.npmjs.com/package/@tezos-x/octez.js
+  output += `- [Source code](https://github.com/trilitech/octez.js)
+- [npm package](https://www.npmjs.com/package/@tezos-x/octez.js)
 `;
 
   // Write output

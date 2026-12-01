@@ -57,21 +57,34 @@ await Tezos.contract.transfer({ to: publicKeyHash, amount: 2 });
 
 **Configure a wallet to use the Wallet API**
 
-Sending operations using the Wallet API requires a wallet to be configured. The wallet API supports different kinds of wallets. For example, the `BeaconWallet` from the `@tezos-x/octez.js-dapp-wallet` can be used. Use the `setWalletProvider` method of the `TezosToolkit` to set the wallet and refer to the `@tezos-x/octez.js-dapp-wallet` for specific configuration:
+Sending operations using the Wallet API requires a wallet to be configured. The Wallet API supports TZIP-10 wallets through the `BeaconWallet` of `@tezos-x/octez.js-dapp-wallet`. Pass the target `network` when you create the `BeaconWallet`, install it with `setWalletProvider`, and call `requestPermissions()`. When the user switches account in the wallet, read the new account with `Tezos.wallet.pkh({ forceRefetch: true })`:
 
 ```ts
 import { TezosToolkit } from '@tezos-x/octez.js';
-import { BeaconWallet } from '@tezos-x/octez.js-dapp-wallet';
+import { BeaconEvent, BeaconWallet } from '@tezos-x/octez.js-dapp-wallet';
+import { NetworkType } from '@tezos-x/octez.js-dapp-wallet/types';
 
 const Tezos = new TezosToolkit('https://YOUR_PREFERRED_RPC_URL');
-const wallet = new BeaconWallet(options);
 
-await wallet.requestPermissions(network);
+const wallet = new BeaconWallet({
+  name: 'MyAwesomeDapp',
+  network: { type: NetworkType.SHADOWNET },
+});
 
 Tezos.setWalletProvider(wallet);
 
-// Using the wallet API, the configured wallet will prepare the transaction and broadcast it
-await Tezos.wallet.transfer({ to: publicKeyHash, amount: 2 }).send();
+await wallet.client.subscribeToEvent(BeaconEvent.ACTIVE_ACCOUNT_SET, async () => {
+  const pkh = await Tezos.wallet.pkh({ forceRefetch: true });
+  // update the account shown in your dApp
+});
+
+await wallet.requestPermissions();
+
+// Using the Wallet API, the configured wallet prepares, signs and broadcasts the transaction
+const op = await Tezos.wallet.transfer({ to: publicKeyHash, amount: 2 }).send();
+await op.confirmation(1);
+// An included operation may still have failed: check its status
+console.log(await op.status()); // 'applied'
 ```
 
 ## TezosToolkit examples of additional configuration
@@ -80,11 +93,13 @@ The `TezosToolkit` contains different default providers that are customizable to
 
 ### Forger
 
-Replace the default `RpcForger` with an instance of `LocalForger`:
+`TezosToolkit` forges operations locally by default, with the `LocalForger` of `@tezos-x/octez.js-local-forging`. To check the local forging against the node, combine `LocalForger` and `RpcForger` with `CompositeForger`: it throws when their results differ.
 
 ```ts
-import { localForger } from '@tezos-x/octez.js-local-forger'
-Tezos.setForgerProvider(localForger);
+import { CompositeForger, RpcForger } from '@tezos-x/octez.js';
+import { localForger } from '@tezos-x/octez.js-local-forging';
+
+Tezos.setForgerProvider(new CompositeForger([Tezos.getFactory(RpcForger)(), localForger]));
 ```
 
 ### Packer
@@ -169,3 +184,11 @@ THIS SOFTWARE IS PROVIDED "AS IS" AND ANY EXPRESSED OR IMPLIED WARRANTIES, INCLU
 ### External signing
 
 `Tezos.prepareFor({ pkh, publicKey, proof })` prepares and estimates operations using public identity. The public key is optional for a revealed account, and the proof applies to BLS reveals. Use `toSignable()`, `attachSignature()` and `inject()` to obtain external approval and submit the exact signed bytes. The workflow returns the standard operation handle for confirmations. See the [detached signing guide](https://octez-js.tezos.com/docs/next/prepare/#detached-signing) for signature formats, provider capture and retry behavior.
+
+## Documentation for LLMs and coding agents
+
+The documentation is also published in machine-readable form:
+
+- https://octez-js.tezos.com/llms.txt: the index of the documentation pages ([llms.txt](https://llmstxt.org) format);
+- https://octez-js.tezos.com/llms-full.txt: the whole documentation of the released version in one Markdown file;
+- the Markdown source of any page: append `.md` to its URL, for example https://octez-js.tezos.com/docs/next/wallet_API.md.
