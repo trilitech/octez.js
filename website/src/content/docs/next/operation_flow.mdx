@@ -44,10 +44,6 @@ delivering goods or releasing funds elsewhere, wait for `confirmation(3)`.
 ## Wallet API
 Aside from the Contract API, octez.js provides the ability for our users to interact with the Tezos blockchain via the Wallet API. The Wallet API is functionally similar to the Contract API, but it delegates several actions to the wallet (i.e. signing operations).
 
-`confirmation()` of the Wallet API does not follow reorganizations as the Contract API does. To
-check that a wallet operation is still in the chain, call `await op.isInCurrentBranch()` once the
-head is above the inclusion block: before that, it always returns `true`.
-
 ### Installing the Wallet API
 The Wallet API is part of the `@tezos-x/octez.js` package, so the installation method is the exact same as the Contract API in the section above.
 
@@ -62,6 +58,10 @@ npm install @tezos-x/octez.js-dapp-wallet
 ### Using the Wallet API
 
 The Wallet API has a few nuances and can get pretty involved to get started and running. So we've provided a separate document with a more in-depth explanation of the Wallet API. You can find that document [here](wallet_API).
+
+`confirmation()` of the Wallet API does not follow reorganizations as the Contract API does. To
+check that a wallet operation is still in the chain, call `await op.isInCurrentBranch()` once the
+head is above the inclusion block: before that, it always returns `true`.
 
 
 ## Batch API
