@@ -227,7 +227,7 @@ export interface ContractProvider extends StorageProvider {
 
   /**
    *
-   * Transfer tickets from an implicit account to a contract or another implicit account.
+   * Transfer tickets from a user account to a smart contract or another user account.
    *
    * @returns An operation handle with the result from the rpc node
    *

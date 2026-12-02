@@ -26,7 +26,7 @@ import type { EvmToMichelsonIntent, PrecompileCall } from './types';
 const ENTRYPOINT_RE = /^[a-zA-Z0-9_.@][a-zA-Z0-9_.%@]{0,30}$/;
 
 /**
- * A transfer can credit an implicit account (tz…) or a contract (KT1).
+ * A transfer can credit a user account (tz…) or a contract (KT1).
  */
 function validateTransferDestination(destination: string) {
   if (

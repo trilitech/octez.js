@@ -42,7 +42,7 @@ const transfer = toTransferParams(call);
 
 `value` is wei. The example produces a transfer of 1000 mutez to the built-in Michelson gateway. A contract call also supplies ABI calldata and, when its selector is not known, `methodSignature`. The builder checks that signature against the selector and removes exactly its four bytes. The kernel reconstructs the selector.
 
-`gatewayAddress` can override the pinned gateway address. A `call_evm` callback is `None` by default, or `Some` with an address representation for a contract accepting bytes. The codec rejects implicit accounts as bytes callbacks. Use simulation to check the parameter type of a deployed entrypoint. For native transfers, omit the callback or pass `None`.
+`gatewayAddress` can override the pinned gateway address. A `call_evm` callback is `None` by default, or `Some` with an address representation for a contract accepting bytes. The codec rejects user accounts as bytes callbacks. Use simulation to check the parameter type of a deployed entrypoint. For native transfers, omit the callback or pass `None`.
 
 For a readable callback targeting the default entrypoint, pass the bare `KT1` address. The builder preserves an explicit `%default` suffix, which the pinned kernel rejects.
 
@@ -77,7 +77,7 @@ const unsignedTransaction = { ...transaction, gas };
 
 Entrypoint names start with an ASCII letter, digit or underscore. Subsequent characters may also include `.`, `%` and `@`, up to 31 characters in total.
 
-Parameters can be expressions or canonical binary Micheline. Michelson strings accept printable ASCII and line feeds. For UTF-8 text, use a `bytes` literal when the receiving contract accepts bytes. Raw input must contain exactly one expression without an outer PACK marker. A raw expression can itself begin with `05`, as `Some` does; do not remove that byte. The codec uses the optional type hint for both validation and encoding. For contract handles, it checks the address and the parameter types supported by implicit accounts. Verifying a deployed contract's parameter type requires simulation. Non-packable type hints are rejected. Without a hint, the builder validates data structure but cannot check the target schema.
+Parameters can be expressions or canonical binary Micheline. Michelson strings accept printable ASCII and line feeds. For UTF-8 text, use a `bytes` literal when the receiving contract accepts bytes. Raw input must contain exactly one expression without an outer PACK marker. A raw expression can itself begin with `05`, as `Some` does; do not remove that byte. The codec uses the optional type hint for both validation and encoding. For contract handles, it checks the address and the parameter types supported by user accounts. Verifying a deployed contract's parameter type requires simulation. Non-packable type hints are rejected. Without a hint, the builder validates data structure but cannot check the target schema.
 
 The codec can encode a `tz5` address in a typed Michelson parameter. The pinned kernel rejects that address when it decodes the parameter.
 

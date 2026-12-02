@@ -271,6 +271,9 @@ branch `main`, but the repo default branch is `master` — it will never trigger
 - `npm run integration-tests` — originates known contracts, then runs integration suite (needs
   funded test keys / network access — see `integration-tests/README.md` and `integration-tests/config.ts`)
 - `npm run build-website` — full install + build + website build
+- `npm run check:rebrand` — stale pre-rebrand names (see "Rebrand check" below)
+- `npm run check:terminology` — "implicit account" and "originated account" in the docs (see
+  "Account terminology in documentation" below)
 
 ## General rules for agents working in this repo
 
@@ -286,7 +289,9 @@ branch `main`, but the repo default branch is `master` — it will never trigger
 - **Account terminology in documentation.** In docs (website pages, READMEs, `CHANGES.md`,
   TypeDoc comments), write "user account" instead of "implicit account", and "smart contract"
   (or "smart contract account") instead of "originated account". This also applies to text
-  ported from Taquito: reword it when porting.
+  ported from Taquito: reword it when porting. Before finishing a change that touches docs or
+  TypeDoc comments, run `npm run check:terminology`: it lists every use of these terms, except
+  a gloss such as "(sometimes called implicit account)". It is not run in CI.
 - **Changelog.** A change users can notice (API, behaviour, breaking change, published
   dependency) adds a line under **Unreleased** in `CHANGES.md`, in its section, in the same PR.
   Notable CI, test and tooling changes may go under **Internal**. Don't edit
