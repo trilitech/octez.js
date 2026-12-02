@@ -12,49 +12,6 @@ Every page is also available as Markdown: append `.md` to its URL (for example
 https://trilitech.github.io/octez.js/pr-181/docs/25.0.0/quick_start.md). The whole documentation of version
 `25.0.0` is in one file: https://trilitech.github.io/octez.js/pr-181/llms-full.txt.
 
-## Quick reference
-
-Install the toolkit, and the wallet package if your dApp connects to wallets:
-
-```sh
-npm install @tezos-x/octez.js @tezos-x/octez.js-dapp-wallet
-```
-
-A dApp creates one toolkit and one wallet, and shares them:
-
-```ts
-import { TezosToolkit, MichelCodecPacker } from '@tezos-x/octez.js';
-import { BeaconWallet } from '@tezos-x/octez.js-dapp-wallet';
-import { NetworkType } from '@tezos-x/octez.js-dapp-wallet/types';
-
-// Same network for the RPC node and the wallet
-export const Tezos = new TezosToolkit('https://rpc.tzkt.io/shadownet');
-Tezos.setPackerProvider(new MichelCodecPacker()); // packs big-map keys without an RPC call
-
-export const wallet = new BeaconWallet({
-  name: 'My dApp',
-  network: { type: NetworkType.SHADOWNET },
-});
-Tezos.setWalletProvider(wallet);
-```
-
-When writing code with octez.js:
-
-- Import from `@tezos-x/octez.js` and `@tezos-x/octez.js-*`. To port code written for Taquito,
-  see https://trilitech.github.io/octez.js/pr-181/docs/25.0.0/migration_from_taquito.md.
-- Take RPC URLs from https://trilitech.github.io/octez.js/pr-181/docs/25.0.0/rpc_nodes.md, for the network the
-  wallet uses.
-- Call entrypoints with `contract.methodsObject.<entrypoint>({ ... })`, with the fields named
-  after the entrypoint's annotations.
-- Send the operations of one user action together with `Tezos.wallet.batch()`: an account
-  cannot send a second operation before the first is included.
-- After `await op.confirmation()` on a wallet operation, check
-  `await op.status() === 'applied'`: an included operation can have failed.
-- Keep amounts and Michelson integers as `BigNumber`; never convert them with `Number()`.
-- Log out with `await wallet.disconnect()`.
-
-More of these points are in https://trilitech.github.io/octez.js/pr-181/docs/25.0.0/dapp_prelaunch.md.
-
 ## Getting Started
 
 - [Quick Start](https://trilitech.github.io/octez.js/pr-181/docs/25.0.0/quick_start.md)
