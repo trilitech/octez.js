@@ -164,7 +164,7 @@ Public RPC nodes often limit the number of requests per client, and answer HTTP 
 Requests` above the limit. The RPC client retries such a response once by default, after the delay
 the node gives in its `Retry-After` header (in seconds or as an HTTP date), or after a short
 exponential backoff when there is no valid header. A `Retry-After` longer than 30 seconds, or
-longer than the request timeout, is not waited for: the call fails at once with an
+longer than the request timeout (which applies to each attempt), is not waited for: the call fails at once with an
 `HttpResponseError` of status `429`.
 
 The same retry covers two other kinds of short failures: HTTP `502`, `503` and `504` from a
@@ -184,8 +184,9 @@ again.
 
 Set `OCTEZJS_HTTP_RETRY_COUNT` to change the number of retries, or to `0` to turn them off.
 `OCTEZJS_HTTP_RETRY_BASE_MS` sets the base delay of the backoff (100 ms by default). Both are read
-once, when `@tezos-x/octez.js-http-utils` is loaded: changing them later has no effect. Aborting
-a request through its `signal` also ends a pending retry wait. In a browser,
+once, when `@tezos-x/octez.js-http-utils` is loaded: changing them later has no effect. A `signal` passed to `HttpBackend` in
+`HttpRequestOptions` aborts the request and also ends a pending retry wait; `RpcClient` methods
+take no signal (see [Cancel HTTP requests](/docs/next/cancel_http_requests)). In a browser,
 the client can read `Retry-After` only if the node exposes the header through CORS
 (`Access-Control-Expose-Headers`); otherwise it uses the backoff.
 

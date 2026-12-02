@@ -25,7 +25,9 @@ await op.confirmation();
 ```
 
 With the Contract API, `confirmation(n)` resolves when the block that includes the operation has `n - 1` blocks on top of
-it in the chain of the current head (one block by default). octez.js checks that the inclusion
+it in the chain of the current head. Without an argument, `n` is the `defaultConfirmationCount`
+setting, which is `1` by default: `confirmation()` then resolves as soon as the operation is
+included. octez.js checks that the inclusion
 block is an ancestor of each new head: if a reorganization drops it, the confirmation waits for
 the operation to be included again. If it is not included again before the confirmation times
 out, `confirmation()` rejects with an `OperationReorgError`, which gives the operation hash, the
