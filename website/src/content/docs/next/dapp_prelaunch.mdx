@@ -46,7 +46,8 @@ point prevents a class of bugs or improves what your users see.
 - **Wait for the confirmation, then check the status.** `await op.confirmation()` resolves when the
   operation is included. With the Wallet API, then check `await op.status() === 'applied'`
   before telling the user that the operation succeeded: an included operation can still have
-  failed, been backtracked or skipped.
+  failed, been backtracked or skipped. Before an action you cannot undo, wait until the block is
+  final (see [Operation flow](/docs/next/operation_flow)).
 - **Explain failures.** Show a clear message when an operation fails, and say why when you can:
   `TezosOperationError` carries the errors returned by the node, and a `FAILWITH` value can be
   read as described in [FAILWITH errors](/docs/next/failwith_errors).

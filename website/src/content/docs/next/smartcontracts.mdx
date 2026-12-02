@@ -146,7 +146,7 @@ In the next example, we call the `send()` method. This example requires a differ
 
 We call the `send()` method on the `increment()` method. octez.js then forges this operation into a transfer operation (with a transfer value of zero), signs the operation with our testing key, and injects or broadcasts the operation to the Tezos RPC node.
 
-Then we wait for the `confirmation(3)` to complete. The `3` number tells octez.js how many confirmations to wait for before resolving the promise. `3` is a good value for this type of demonstration, but we recommend a higher value if you are dealing with mainnet transactions.
+Then we wait for the `confirmation(3)` to complete. The `3` number tells octez.js how many confirmations to wait for before resolving the promise. With `3`, the block that includes the operation has two blocks on top of it, so it is final (see [Operation flow](/docs/next/operation_flow)).
 
 <Tabs
 defaultValue="contractAPI"
