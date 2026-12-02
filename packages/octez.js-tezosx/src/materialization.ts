@@ -39,7 +39,7 @@ const MATERIALIZE_ALIAS_ABI = [
 
 /**
  * Prepare a zero-value EVM transaction that materializes a Michelson account's EVM alias
- * on Horus. An implicit account (tz1 through tz4) requires its matching Tezos public key.
+ * on Horus. A user account (tz1 through tz4) requires its matching Tezos public key.
  * The gateway checks on-chain that a KT1 contract is native. Estimate gas before signing.
  *
  * @example buildEvmAliasMaterialization({ kind: 'implicit', address, publicKey })

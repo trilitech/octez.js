@@ -647,7 +647,7 @@ export interface TransferTicketParams {
    */
   ticketAmount: number;
   /**
-   * Destination contract or implicit account.
+   * Destination smart contract or user account.
    */
   destination: string;
   /**

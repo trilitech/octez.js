@@ -258,6 +258,8 @@ Releases up to v25.0.0 are described in the
   declarations, Chromium bundle) against pinned kernel vectors (#177).
 - ESLint 10 with a flat `eslint.config.mjs` and `typescript-eslint` 8, and an opt-in
   `typecheck:tests:native` script that typechecks the tests with TypeScript 7 (#177).
+- `npm run check:terminology` lists "implicit account" and "originated account" in the docs and
+  TypeDoc comments (#185).
 
 ## v25.0.1 (2026-11-13)
 

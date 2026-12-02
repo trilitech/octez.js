@@ -45,7 +45,7 @@ const rescueInitCodePrefixes: Partial<Record<PrefixV2, Uint8Array>> = {
  * Horus uses recoverable aliases for tz1, tz2 and tz3. Other accepted prefixes retain the
  * legacy formula. Derivation says nothing about account support or alias materialization.
  *
- * @param address A Base58Check implicit account or KT1 address without an entrypoint
+ * @param address A Base58Check user account or KT1 address without an entrypoint
  * @param kernel The kernel deployed on the target network
  * @example getEthereumAlias('tz1aygVpocoeEMU89vXk92sMHqPYFNZVgvrh', 'horus')
  */
