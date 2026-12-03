@@ -4,9 +4,13 @@
 
 `@tezos-x/octez.js-tezosx` prepares unsigned NAC calls for compatible Tezos X kernels. It is optional and is not imported by `@tezos-x/octez.js-utils` or the toolkit. The builders follow kernel revision `fb064e9f6a13c0ebd7bb1b7ec6727274e2dc23af`.
 
-## Try the unreleased package
+## Install
 
-This package is not yet part of a published octez.js release. To try it, clone this repository, then run `npm ci` and `npm run build` at the repository root. The examples use the built workspace package. Check that the target network runs a compatible kernel before using the builders.
+```
+npm i --save @tezos-x/octez.js-tezosx
+```
+
+Check that the target network runs a compatible kernel before using the builders.
 
 ## Derive cross-runtime aliases
 
