@@ -9,9 +9,7 @@
 <li>on the EVM runtime, through the <strong>NAC precompile</strong> at <code>0xff00000000000000000000000000000000000007</code> (<code>call</code> and <code>callMichelson</code> methods).</li>
 </ul>
 <p>The optional <code>@tezos-x/octez.js-tezosx</code> package provides helpers that wrap an operation of one runtime into the NAC call to sign and send on the other runtime. They only prepare unsigned calls: they never sign or send anything. The package is in beta, and its API may still change. It is not pulled in by <code>@tezos-x/octez.js-utils</code> or by the toolkit, so applications that do not use Tezos X do not depend on it.</p>
-<p>The package is not on npm yet: it will be published with an octez.js release. Until then, build
-it from the repository: clone <a href="https://github.com/trilitech/octez.js">octez.js</a>, then run <code>npm ci</code>
-and <code>npm run build</code> at its root. Once it is published, install it with:</p>
+<p>Install it with:</p>
 <pre><code>npm i --save @tezos-x/octez.js-tezosx
 </code></pre>
 <p>Older copies of these helpers are still exported by <code>@tezos-x/octez.js-utils</code>, but they are deprecated there and will be removed in a future major release: import them from <code>@tezos-x/octez.js-tezosx</code>. The deprecated copies do not make the checks described in <a href="#offline-validation-and-its-limits">Offline validation and its limits</a>. Two groups of helpers are not deprecated and stay in <code>@tezos-x/octez.js-utils</code>: the alias helpers <code>getEthereumAlias</code> and <code>getTezosAlias</code> (see <a href="#cross-runtime-aliases">Cross-runtime aliases</a>), and the helpers that compute the hashes of cross-runtime operations, <code>getEthereumTransactionHash</code> and <code>getTezosOperationHash</code> (see <a href="#operation-hashes">Operation hashes</a>). The <a href="https://octez-js.tezos.com/typedoc/modules/_tezos-x_octez.js-tezosx.html">API reference</a> lists every function and type of the package.</p>
