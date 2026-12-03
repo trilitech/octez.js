@@ -43,13 +43,15 @@ Next, we set up the Observable. The operation we created earlier has a `confirma
 - the function to run if the promise is resolved
 
 In this example, we save the current block level and the confirmation status in the `evts` array.
-
-The Observable does not follow reorganizations. Each event has an `isInCurrentBranch()` method that
-checks whether the operation is still in the chain of that event's block.
 Finally, when the Observable reaches the number of confirmations required, the wrapping promise resolves and returns the `evts` array.
 
 >[!NOTE]
-> The length of the `evts` array is equal to `n confirmations + 1` because the Observable sends a `confirmation 0` value with the block level at which the operation was injected.
+> The Observable sends one event per new head, from confirmation 1 (the block that includes the
+> operation) to the number of confirmations you set, so the `evts` array has at most that many
+> entries. It can have fewer: a head that the stream provider does not observe sends no event.
+
+The Observable does not follow reorganizations. Each event has an `isInCurrentBranch()` method that
+checks whether the operation is still in the chain of that event's block.
 
 Confirmations are observed through the toolkit's stream provider. To change how often it polls
 the node, or how it handles errors, see

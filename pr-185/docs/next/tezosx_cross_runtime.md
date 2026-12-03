@@ -161,10 +161,10 @@ await Tezos.estimate.transfer(tezosTransfer);
 const op = await Tezos.wallet.transfer(tezosTransfer).send();
 ```
 
-For `buildEvmAliasMaterialization`, a user account (`tz1` to `tz4`) must come with its own
-public key: the builder checks that the key matches the address. A Michelson contract is given as
-`{ kind: 'contract', address: 'KT1…' }`, without a key; the gateway checks on chain that the
-contract is native to the Michelson runtime.
+For `buildEvmAliasMaterialization`, a user account (`kind: 'implicit'`, `tz1` to `tz4`) must come
+with its own public key: the builder checks that the key matches the address. A Michelson contract
+is given as `{ kind: 'contract', address: 'KT1…' }`, without a key; the gateway checks on chain that
+the contract is native to the Michelson runtime.
 
 For `buildTezosAliasMaterialization`, give the EVM address in lowercase or with its EIP-55
 checksum. Add `publicKey` (the raw or uncompressed secp256k1 public key, in hex) for an externally
