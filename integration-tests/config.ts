@@ -568,7 +568,7 @@ const shadownetEphemeral: Config = defaultConfig({
   // goes stale on every migration. Tests that care about the running protocol
   // (e.g. gas estimation) read it live from the RPC via resolveProtocol(); keep
   // this roughly current for operation building.
-  protocol: Protocols.PsUshuai,
+  protocol: Protocols.PtUSHuaiA,
   defaultRpc: 'https://rpc.shadownet.teztnets.com',
   knownContracts: knownContractsShadownet,
   signerConfig: defaultEphemeralConfig('shadownet'),
@@ -581,7 +581,7 @@ const shadownetSecretKey: Config = {
 
 const ushuaianetEphemeral: Config = defaultConfig({
   networkName: 'USHUAIANET',
-  protocol: Protocols.PsUshuai,
+  protocol: Protocols.PtUSHuaiA,
   defaultRpc: 'https://rpc.ushuaianet.teztnets.com',
   knownContracts: knownContractsUshuaianet,
   signerConfig: defaultEphemeralConfig('ushuaianet'),
