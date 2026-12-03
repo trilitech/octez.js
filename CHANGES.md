@@ -40,7 +40,8 @@ Releases up to v25.0.0 are described in the
   (RFC-26051): the `CREATE2` address of a rescue account bound to the public key hash, the same on
   every EVM chain. Funds sent to it by mistake on another EVM chain can be recovered with the Tezos
   key. Aliases computed with an earlier version no longer match for these addresses. tz4, tz5 and
-  KT1 aliases, and `getTezosAlias`, are unchanged (#152).
+  KT1 aliases, and `getTezosAlias`, are unchanged. On a Ganesha (Etherlink 7) network, use
+  `getEthereumAlias(address, 'ganesha')` from `@tezos-x/octez.js-tezosx` (#152).
 - **michel-codec**: the Michelson parsers reject trailing tokens after the expression. Michelson
   code or data with, for example, an extra closing brace now fails to parse instead of being
   silently truncated, also when passed as a string to `contract.originate`.
