@@ -19,7 +19,7 @@ and `npm run build` at its root. Once it is published, install it with:
 npm i --save @tezos-x/octez.js-tezosx
 ```
 
-Older copies of these helpers are still exported by `@tezos-x/octez.js-utils`, but they are deprecated there and will be removed in a future major release: import them from `@tezos-x/octez.js-tezosx`. The deprecated copies do not make the checks described in [Offline validation and its limits](#offline-validation-and-its-limits). The helpers that compute the hashes of cross-runtime operations, `getEthereumTransactionHash` and `getTezosOperationHash`, are not deprecated: they stay in `@tezos-x/octez.js-utils` (see [Operation hashes](#operation-hashes)). The [API reference](https://octez-js.tezos.com/typedoc/modules/_tezos-x_octez.js-tezosx.html) lists every function and type of the package.
+Older copies of these helpers are still exported by `@tezos-x/octez.js-utils`, but they are deprecated there and will be removed in a future major release: import them from `@tezos-x/octez.js-tezosx`. The deprecated copies do not make the checks described in [Offline validation and its limits](#offline-validation-and-its-limits). Two groups of helpers are not deprecated and stay in `@tezos-x/octez.js-utils`: the alias helpers `getEthereumAlias` and `getTezosAlias` (see [Cross-runtime aliases](#cross-runtime-aliases)), and the helpers that compute the hashes of cross-runtime operations, `getEthereumTransactionHash` and `getTezosOperationHash` (see [Operation hashes](#operation-hashes)). The [API reference](https://octez-js.tezos.com/typedoc/modules/_tezos-x_octez.js-tezosx.html) lists every function and type of the package.
 
 The examples below use previewnet: see [Support for Tezos X](https://trilitech.github.io/octez.js/pr-182/docs/next/tezosx_support.md#networks) for the endpoints of the other networks.
 
@@ -161,10 +161,10 @@ await Tezos.estimate.transfer(tezosTransfer);
 const op = await Tezos.wallet.transfer(tezosTransfer).send();
 ```
 
-For `buildEvmAliasMaterialization`, an implicit account (`tz1` to `tz4`) must come with its own
-public key: the builder checks that the key matches the address. A Michelson contract is given as
-`{ kind: 'contract', address: 'KT1…' }`, without a key; the gateway checks on chain that the
-contract is native to the Michelson runtime.
+For `buildEvmAliasMaterialization`, a user account (`kind: 'implicit'`, `tz1` to `tz4`) must come
+with its own public key: the builder checks that the key matches the address. A Michelson contract
+is given as `{ kind: 'contract', address: 'KT1…' }`, without a key; the gateway checks on chain that
+the contract is native to the Michelson runtime.
 
 For `buildTezosAliasMaterialization`, give the EVM address in lowercase or with its EIP-55
 checksum. Add `publicKey` (the raw or uncompressed secp256k1 public key, in hex) for an externally
@@ -184,23 +184,19 @@ from Ganesha to Horus:
 
 - **Recompute the EVM aliases of `tz1`, `tz2` and `tz3` accounts.** Horus gives them a new,
   recoverable alias, different from their Ganesha alias. Do not reuse aliases computed or stored
-  for Ganesha: call `getEthereumAlias(address, 'horus')`.
+  for Ganesha: call `getEthereumAlias(address, 'horus')`. These are the only aliases that change
+  (see [Cross-runtime aliases](#cross-runtime-aliases)).
 - **Nothing moves to the new alias.** What the Ganesha alias of an account holds or was granted
   (tez, ERC-20 balances, NFTs, allowances) stays at that EVM address: the new alias starts
   without it. Check with each contract or service how to recover or grant it again.
 - **Key stored aliases by network and kernel.** The same address has different aliases on a
   Ganesha network and on a Horus network: an alias saved without the network and kernel it was
   computed for cannot be told apart later.
-- **Other aliases do not change.** The EVM alias of a `tz4`, `tz5` or `KT1` address, and the KT1
-  alias of an EVM address (`getTezosAlias`), are computed the same way on both kernels.
 - **Pick the kernel per network.** Pass the kernel that the target network runs. To check it,
   compare `getEthereumAlias` with the alias that the network's EVM node returns for a `tz1`
   address (`tez_getTezosEthereumAddress`).
 - **Materialization needs Horus.** `buildEvmAliasMaterialization` and
   `buildTezosAliasMaterialization` target the Horus gateways.
-
-`getEthereumAlias(address)` of `@tezos-x/octez.js-utils` takes no kernel: it always uses the Horus
-formula.
 
 ## Operation hashes
 

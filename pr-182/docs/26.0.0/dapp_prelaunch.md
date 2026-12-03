@@ -6,7 +6,7 @@ point prevents a class of bugs or improves what your users see.
 ## RPC node
 
 - **Use a reliable RPC node.** Run your own node if you expect significant traffic, or use a paid
-  hosted node. Public nodes are listed in [RPC nodes](https://trilitech.github.io/octez.js/pr-182/docs/next/rpc_nodes.md#list-of-community-run-nodes).
+  hosted node. Public nodes are listed in [RPC nodes](https://trilitech.github.io/octez.js/pr-182/docs/next/rpc_nodes.md#community-nodes).
   Test your dApp against the node you will use in production: public nodes may rate-limit
   requests or refuse some endpoints (for example, listing big-map values).
 - **Know the retry policy.** `@tezos-x/octez.js-http-utils` retries a failed request once by default,
@@ -44,7 +44,8 @@ point prevents a class of bugs or improves what your users see.
 - **Wait for the confirmation, then check the status.** `await op.confirmation()` resolves when the
   operation is included. With the Wallet API, then check `await op.status() === 'applied'`
   before telling the user that the operation succeeded: an included operation can still have
-  failed, been backtracked or skipped.
+  failed, been backtracked or skipped. Before an action you cannot undo, wait until the block is
+  final (see [Operation flow](https://trilitech.github.io/octez.js/pr-182/docs/next/operation_flow.md)).
 - **Explain failures.** Show a clear message when an operation fails, and say why when you can:
   `TezosOperationError` carries the errors returned by the node, and a `FAILWITH` value can be
   read as described in [FAILWITH errors](https://trilitech.github.io/octez.js/pr-182/docs/next/failwith_errors.md).

@@ -2,123 +2,61 @@
 
 Having octez.js implemented in composable modules is a design choice to allow users to customize the modules to meet some of their specific needs.
 
-One of these needs might be the ability to **cancel** HTTP requests to optimize the network. octez.js has heavy methods that make a lot of requests to the RPC. For example, in some cases, users might want to cancel a call almost immediately when using it in user interfaces. It is possible to incorporate some logic into the `HttpBackend` and `RpcClient` classes to fulfill this need.
+One of these needs might be the ability to **cancel** HTTP requests to optimize the network. octez.js has heavy methods that make a lot of requests to the RPC. For example, in some cases, users might want to cancel a call almost immediately when using it in user interfaces.
 
-Here is one example to override `HttpBackend` and/or `RpcClient`:
+`HttpBackend` accepts an [AbortSignal](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal) in the `signal` option of each request. Aborting it stops the request and any pending retry wait, and the request rejects with the signal's reason. `RpcClient` methods take no signal, so give the `RpcClient` an `HttpBackend` that adds one to every request.
 
-#### Create a custom `HttpBackend`  
-Create a class called `CancellableHttpBackend` which extends the `HttpBackend` class. Override the `createRequest` method to utilize an [AbortController](https://developer.mozilla.org/en-US/docs/Web/API/AbortController) to handle and capture abort signals. 
-
-> [!WARNING]
-> Overriding `createRequest` replaces everything the default `HttpBackend` does around `fetch`.
-> The example below loses:
-> - the per-attempt timeout, which covers both the response headers and the response body;
-> - the automatic retries of transport errors and of transient `429`, `502`, `503` and `504`
->   responses, including waiting for `Retry-After`;
-> - the typed errors (`HttpTimeoutError`, `HttpRequestFailed`, `HttpResponseError`) that the rest
->   of octez.js expects.
->
-> If you need them, add them to your override: for example, call `cancelRequest` from a timer to
-> keep a timeout.
+#### Create a cancellable `HttpBackend`
+Create a class called `CancellableHttpBackend` which extends the `HttpBackend` class. It adds the signal of its own [AbortController](https://developer.mozilla.org/en-US/docs/Web/API/AbortController) to each request, and leaves the rest to `HttpBackend`: the per-attempt timeout, the retries and the typed errors (`HttpTimeoutError`, `HttpRequestFailed`, `HttpResponseError`) are kept.
 
 ```typescript
+import { HttpBackend, HttpRequestOptions } from '@tezos-x/octez.js-http-utils';
+
 class CancellableHttpBackend extends HttpBackend {
-  private abortController: AbortController;
-  constructor() {
-    super();
-    this.abortController = new AbortController();
-  }
+  private abortController = new AbortController();
 
-  resetAbortController() {
-    this.abortController = new AbortController();
-  }
-
-  cancelRequest() {
+  cancelRequests() {
     this.abortController.abort();
+    // Later requests get a new, unaborted signal
+    this.abortController = new AbortController();
   }
 
-  async createRequest<T>(
-    [...]
-    let response;
-    
-    try {
-      const response = await fetch(urlWithQuery, {
-        keepalive: false,
-        method,
-        headers,
-        body: JSON.stringify(data),
-        signal: this.abortController.signal,
-      });
-
-      if (typeof response === 'undefined') {
-        throw new Error('Response is undefined');
-      }
-
-      // Handle responses with status code >= 400
-      if (response.status >= 400) {
-        const errorData = await response.text();
-        throw new HttpResponseError(
-         ...
-        );
-      }
-
-      if (json) {
-        return response.json() as T;
-      } else {
-        return response.text() as unknown as T;
-      }
-    } catch (e: unknown) {
-      ...
-    } finally {
-      clearTimeout(t);
-    }
-
-    return response.data
-  }
-```   
-
-#### Create a custom `RpcClient`  
-Create a class called `CancellableRpcClient` which extends the `RpcClient` class. Pass its constructor an instance of our `CancellableHttpBackend` class. Lastly, add the `cancelRequest` method which is used to trigger the abort signal.
-
-``` ts
-import { RpcClient } from '@tezos-x/octez.js-rpc';
-
-class CancellableRpcClient extends RpcClient {
-  httpBackend: CancellableHttpBackend;
-
-  constructor(
-    url: string,
-    chain: string = 'main',
-    customHttpBackend: CancellableHttpBackend = new CancellableHttpBackend()
-  ) {
-    super(url, chain, customHttpBackend),
-    this.httpBackend = customHttpBackend;
+  private withSignal(options: HttpRequestOptions): HttpRequestOptions {
+    const signal = options.signal
+      ? AbortSignal.any([options.signal, this.abortController.signal])
+      : this.abortController.signal;
+    return { ...options, signal };
   }
 
-  cancelRequest(){
-    this.httpBackend.cancelRequest();
+  createRequest<T>(options: HttpRequestOptions, data?: object | string): Promise<T> {
+    return super.createRequest<T>(this.withSignal(options), data);
+  }
+
+  createRequestBytes(options: HttpRequestOptions, maxResponseBytes: number): Promise<Uint8Array> {
+    return super.createRequestBytes(this.withSignal(options), maxResponseBytes);
   }
 }
-```   
+```
 
-#### Set the RpcProvider
-Set `CancellableRpcClient` on our `TezosToolkit` instance instead of using the default `RpcClient` class:
+#### Use it in the `RpcClient`
+Pass the backend to the `RpcClient` constructor, and set the `RpcClient` on the `TezosToolkit` instance:
 
-``` ts
+```typescript
 import { TezosToolkit } from '@tezos-x/octez.js';
+import { RpcClient } from '@tezos-x/octez.js-rpc';
 import { InMemorySigner } from '@tezos-x/octez.js-signer';
 
-const signer: any = new InMemorySigner('your_key');
-const customRpcClient = new CancellableRpcClient('your_RPC_URL')  
-const Tezos = new TezosToolkit(customRpcClient);
-Tezos.setSignerProvider(signer);
-```   
- 
-#### Trigger the abort signal
-Now that we've setup the customRpcClient, we can trigger request cancellations by calling:
+const httpBackend = new CancellableHttpBackend();
+const Tezos = new TezosToolkit(new RpcClient('your_RPC_URL', 'main', httpBackend));
+Tezos.setSignerProvider(await InMemorySigner.fromSecretKey('your_key'));
 ```
-await customRpcClient.cancelRequest();
-```   
+
+#### Cancel the requests
+To cancel the requests in progress, call:
+
+```typescript
+httpBackend.cancelRequests();
+```
 
 > [!NOTE]
-> The example provided will abort all RPC calls when triggered. There are unquestionably other methods to override and modify octez.js, and this example is just one of many possible implementations.
+> This example cancels every RPC request in progress when it is triggered. There are other ways to override and modify octez.js, and this example is just one of many possible implementations.

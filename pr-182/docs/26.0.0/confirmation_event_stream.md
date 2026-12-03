@@ -2,7 +2,7 @@
 
 Every operation forged with the [Wallet API](https://trilitech.github.io/octez.js/pr-182/docs/next/wallet_API.md) has a `confirmationObservable` method that can be used to set a certain number of confirmations to wait for and to get an update every time a new confirmation is received.
 
-For example, if you want to wait 10 confirmations before giving a final confirmation to your users, you can implement a counter that will be increased at each confirmation.
+For example, you can show your users the progress of an operation until its block is final: a Tezos block is final once two blocks are built on it, which is 3 confirmations (see [Operation flow](https://trilitech.github.io/octez.js/pr-182/docs/next/operation_flow.md)).
 
 ## Forging the operation
 The operation is forged like any other operation you would create with octez.js. For example, if you wish to create a contract call:
@@ -46,7 +46,12 @@ In this example, we save the current block level and the confirmation status in 
 Finally, when the Observable reaches the number of confirmations required, the wrapping promise resolves and returns the `evts` array.
 
 >[!NOTE]
-> The length of the `evts` array is equal to `n confirmations + 1` because the Observable sends a `confirmation 0` value with the block level at which the operation was injected.
+> The Observable sends one event per new head, from confirmation 1 (the block that includes the
+> operation) to the number of confirmations you set, so the `evts` array has at most that many
+> entries. It can have fewer: a head that the stream provider does not observe sends no event.
+
+The Observable does not follow reorganizations. Each event has an `isInCurrentBranch()` method that
+checks whether the operation is still in the chain of that event's block.
 
 Confirmations are observed through the toolkit's stream provider. To change how often it polls
 the node, or how it handles errors, see

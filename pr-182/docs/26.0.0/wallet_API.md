@@ -422,7 +422,7 @@ The `.send()` method returns an instance of the [`TransactionWalletOperation`](h
 
 2. `._included`: the `_included` property is set to `false` when the transaction is sent to the network and will be updated to `true` when it is included in a block. It can be useful to verify the transaction has been properly included in the blockchain.
 
-3. `.confirmation()`: this method is a crucial promise to use in your code: it will wait until the transaction is confirmed before executing the rest of the code. You can pass a number as an argument if you want to wait for several block confirmations; otherwise it is set to `1` by default. Note that this method returns a promise with different valuable information:
+3. `.confirmation()`: this method is a crucial promise to use in your code: it will wait until the transaction is confirmed before executing the rest of the code. You can pass a number as an argument if you want to wait for several block confirmations; otherwise it uses the `defaultConfirmationCount` setting, which is `1` by default. It does not follow reorganizations: to check that the operation is still in the chain, call `await op.isInCurrentBranch()` (see [Operation flow](https://trilitech.github.io/octez.js/pr-182/docs/next/operation_flow.md)). Note that this method returns a promise with different valuable information:
 
    - `block`: holds details about the block in which the transaction was included, for example, the chain ID, the block level, etc.
 

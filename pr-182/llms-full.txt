@@ -938,7 +938,9 @@ await op.confirmation();
 ```
 
 With the Contract API, `confirmation(n)` resolves when the block that includes the operation has `n - 1` blocks on top of
-it in the chain of the current head (one block by default). octez.js checks that the inclusion
+it in the chain of the current head. Without an argument, `n` is the `defaultConfirmationCount`
+setting, which is `1` by default: `confirmation()` then resolves as soon as the operation is
+included. octez.js checks that the inclusion
 block is an ancestor of each new head: if a reorganization drops it, the confirmation waits for
 the operation to be included again. If it is not included again before the confirmation times
 out, `confirmation()` rejects with an `OperationReorgError`, which gives the operation hash, the
@@ -955,10 +957,6 @@ delivering goods or releasing funds elsewhere, wait for `confirmation(3)`.
 ## Wallet API
 Aside from the Contract API, octez.js provides the ability for our users to interact with the Tezos blockchain via the Wallet API. The Wallet API is functionally similar to the Contract API, but it delegates several actions to the wallet (i.e. signing operations).
 
-`confirmation()` of the Wallet API does not follow reorganizations as the Contract API does. To
-check that a wallet operation is still in the chain, call `await op.isInCurrentBranch()` once the
-head is above the inclusion block: before that, it always returns `true`.
-
 ### Installing the Wallet API
 The Wallet API is part of the `@tezos-x/octez.js` package, so the installation method is the exact same as the Contract API in the section above.
 
@@ -973,6 +971,10 @@ npm install @tezos-x/octez.js-dapp-wallet
 ### Using the Wallet API
 
 The Wallet API has a few nuances and can get pretty involved to get started and running. So we've provided a separate document with a more in-depth explanation of the Wallet API. You can find that document [here](https://trilitech.github.io/octez.js/pr-182/docs/26.0.0/wallet_API.md).
+
+`confirmation()` of the Wallet API does not follow reorganizations as the Contract API does. To
+check that a wallet operation is still in the chain, call `await op.isInCurrentBranch()` once the
+head is above the inclusion block: before that, it always returns `true`.
 
 ## Batch API
 
@@ -3790,7 +3792,7 @@ In the next example, we call the `send()` method. This example requires a differ
 
 We call the `send()` method on the `increment()` method. octez.js then forges this operation into a transfer operation (with a transfer value of zero), signs the operation with our testing key, and injects or broadcasts the operation to the Tezos RPC node.
 
-Then we wait for the `confirmation(3)` to complete. The `3` number tells octez.js how many confirmations to wait for before resolving the promise. `3` is a good value for this type of demonstration, but we recommend a higher value if you are dealing with mainnet transactions.
+Then we wait for the `confirmation(3)` to complete. The `3` number tells octez.js how many confirmations to wait for before resolving the promise. With `3`, the block that includes the operation has two blocks on top of it, so it is final (see [Operation flow](https://trilitech.github.io/octez.js/pr-182/docs/next/operation_flow.md)).
 
 **contractAPI**
 
@@ -8121,7 +8123,7 @@ and `npm run build` at its root. Once it is published, install it with:
 npm i --save @tezos-x/octez.js-tezosx
 ```
 
-Older copies of these helpers are still exported by `@tezos-x/octez.js-utils`, but they are deprecated there and will be removed in a future major release: import them from `@tezos-x/octez.js-tezosx`. The deprecated copies do not make the checks described in [Offline validation and its limits](#offline-validation-and-its-limits). The helpers that compute the hashes of cross-runtime operations, `getEthereumTransactionHash` and `getTezosOperationHash`, are not deprecated: they stay in `@tezos-x/octez.js-utils` (see [Operation hashes](#operation-hashes)). The [API reference](https://octez-js.tezos.com/typedoc/modules/_tezos-x_octez.js-tezosx.html) lists every function and type of the package.
+Older copies of these helpers are still exported by `@tezos-x/octez.js-utils`, but they are deprecated there and will be removed in a future major release: import them from `@tezos-x/octez.js-tezosx`. The deprecated copies do not make the checks described in [Offline validation and its limits](#offline-validation-and-its-limits). Two groups of helpers are not deprecated and stay in `@tezos-x/octez.js-utils`: the alias helpers `getEthereumAlias` and `getTezosAlias` (see [Cross-runtime aliases](#cross-runtime-aliases)), and the helpers that compute the hashes of cross-runtime operations, `getEthereumTransactionHash` and `getTezosOperationHash` (see [Operation hashes](#operation-hashes)). The [API reference](https://octez-js.tezos.com/typedoc/modules/_tezos-x_octez.js-tezosx.html) lists every function and type of the package.
 
 The examples below use previewnet: see [Support for Tezos X](https://trilitech.github.io/octez.js/pr-182/docs/26.0.0/tezosx_support.md#networks) for the endpoints of the other networks.
 
@@ -8263,10 +8265,10 @@ await Tezos.estimate.transfer(tezosTransfer);
 const op = await Tezos.wallet.transfer(tezosTransfer).send();
 ```
 
-For `buildEvmAliasMaterialization`, an implicit account (`tz1` to `tz4`) must come with its own
-public key: the builder checks that the key matches the address. A Michelson contract is given as
-`{ kind: 'contract', address: 'KT1…' }`, without a key; the gateway checks on chain that the
-contract is native to the Michelson runtime.
+For `buildEvmAliasMaterialization`, a user account (`kind: 'implicit'`, `tz1` to `tz4`) must come
+with its own public key: the builder checks that the key matches the address. A Michelson contract
+is given as `{ kind: 'contract', address: 'KT1…' }`, without a key; the gateway checks on chain that
+the contract is native to the Michelson runtime.
 
 For `buildTezosAliasMaterialization`, give the EVM address in lowercase or with its EIP-55
 checksum. Add `publicKey` (the raw or uncompressed secp256k1 public key, in hex) for an externally
@@ -8286,23 +8288,19 @@ from Ganesha to Horus:
 
 - **Recompute the EVM aliases of `tz1`, `tz2` and `tz3` accounts.** Horus gives them a new,
   recoverable alias, different from their Ganesha alias. Do not reuse aliases computed or stored
-  for Ganesha: call `getEthereumAlias(address, 'horus')`.
+  for Ganesha: call `getEthereumAlias(address, 'horus')`. These are the only aliases that change
+  (see [Cross-runtime aliases](#cross-runtime-aliases)).
 - **Nothing moves to the new alias.** What the Ganesha alias of an account holds or was granted
   (tez, ERC-20 balances, NFTs, allowances) stays at that EVM address: the new alias starts
   without it. Check with each contract or service how to recover or grant it again.
 - **Key stored aliases by network and kernel.** The same address has different aliases on a
   Ganesha network and on a Horus network: an alias saved without the network and kernel it was
   computed for cannot be told apart later.
-- **Other aliases do not change.** The EVM alias of a `tz4`, `tz5` or `KT1` address, and the KT1
-  alias of an EVM address (`getTezosAlias`), are computed the same way on both kernels.
 - **Pick the kernel per network.** Pass the kernel that the target network runs. To check it,
   compare `getEthereumAlias` with the alias that the network's EVM node returns for a `tz1`
   address (`tez_getTezosEthereumAddress`).
 - **Materialization needs Horus.** `buildEvmAliasMaterialization` and
   `buildTezosAliasMaterialization` target the Horus gateways.
-
-`getEthereumAlias(address)` of `@tezos-x/octez.js-utils` takes no kernel: it always uses the Horus
-formula.
 
 ## Operation hashes
 
@@ -8476,7 +8474,7 @@ Public RPC nodes often limit the number of requests per client, and answer HTTP 
 Requests` above the limit. The RPC client retries such a response once by default, after the delay
 the node gives in its `Retry-After` header (in seconds or as an HTTP date), or after a short
 exponential backoff when there is no valid header. A `Retry-After` longer than 30 seconds, or
-longer than the request timeout, is not waited for: the call fails at once with an
+longer than the request timeout (which applies to each attempt), is not waited for: the call fails at once with an
 `HttpResponseError` of status `429`.
 
 The same retry covers two other kinds of short failures: HTTP `502`, `503` and `504` from a
@@ -8496,8 +8494,9 @@ again.
 
 Set `OCTEZJS_HTTP_RETRY_COUNT` to change the number of retries, or to `0` to turn them off.
 `OCTEZJS_HTTP_RETRY_BASE_MS` sets the base delay of the backoff (100 ms by default). Both are read
-once, when `@tezos-x/octez.js-http-utils` is loaded: changing them later has no effect. Aborting
-a request through its `signal` also ends a pending retry wait. In a browser,
+once, when `@tezos-x/octez.js-http-utils` is loaded: changing them later has no effect. A `signal` passed to `HttpBackend` in
+`HttpRequestOptions` aborts the request and also ends a pending retry wait; `RpcClient` methods
+take no signal (see [Cancel HTTP requests](https://trilitech.github.io/octez.js/pr-182/docs/next/cancel_http_requests.md)). In a browser,
 the client can read `Retry-After` only if the node exposes the header through CORS
 (`Access-Control-Expose-Headers`); otherwise it uses the backoff.
 
@@ -10982,7 +10981,7 @@ Source: https://trilitech.github.io/octez.js/pr-182/docs/26.0.0/confirmation_eve
 
 Every operation forged with the [Wallet API](https://trilitech.github.io/octez.js/pr-182/docs/next/wallet_API.md) has a `confirmationObservable` method that can be used to set a certain number of confirmations to wait for and to get an update every time a new confirmation is received.
 
-For example, if you want to wait 10 confirmations before giving a final confirmation to your users, you can implement a counter that will be increased at each confirmation.
+For example, you can show your users the progress of an operation until its block is final: a Tezos block is final once two blocks are built on it, which is 3 confirmations (see [Operation flow](https://trilitech.github.io/octez.js/pr-182/docs/next/operation_flow.md)).
 
 ## Forging the operation
 The operation is forged like any other operation you would create with octez.js. For example, if you wish to create a contract call:
@@ -11026,7 +11025,12 @@ In this example, we save the current block level and the confirmation status in 
 Finally, when the Observable reaches the number of confirmations required, the wrapping promise resolves and returns the `evts` array.
 
 >[!NOTE]
-> The length of the `evts` array is equal to `n confirmations + 1` because the Observable sends a `confirmation 0` value with the block level at which the operation was injected.
+> The Observable sends one event per new head, from confirmation 1 (the block that includes the
+> operation) to the number of confirmations you set, so the `evts` array has at most that many
+> entries. It can have fewer: a head that the stream provider does not observe sends no event.
+
+The Observable does not follow reorganizations. Each event has an `isInCurrentBranch()` method that
+checks whether the operation is still in the chain of that event's block.
 
 Confirmations are observed through the toolkit's stream provider. To change how often it polls
 the node, or how it handles errors, see
@@ -11922,126 +11926,64 @@ Source: https://trilitech.github.io/octez.js/pr-182/docs/26.0.0/cancel_http_requ
 
 Having octez.js implemented in composable modules is a design choice to allow users to customize the modules to meet some of their specific needs.
 
-One of these needs might be the ability to **cancel** HTTP requests to optimize the network. octez.js has heavy methods that make a lot of requests to the RPC. For example, in some cases, users might want to cancel a call almost immediately when using it in user interfaces. It is possible to incorporate some logic into the `HttpBackend` and `RpcClient` classes to fulfill this need.
+One of these needs might be the ability to **cancel** HTTP requests to optimize the network. octez.js has heavy methods that make a lot of requests to the RPC. For example, in some cases, users might want to cancel a call almost immediately when using it in user interfaces.
 
-Here is one example to override `HttpBackend` and/or `RpcClient`:
+`HttpBackend` accepts an [AbortSignal](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal) in the `signal` option of each request. Aborting it stops the request and any pending retry wait, and the request rejects with the signal's reason. `RpcClient` methods take no signal, so give the `RpcClient` an `HttpBackend` that adds one to every request.
 
-#### Create a custom `HttpBackend`  
-Create a class called `CancellableHttpBackend` which extends the `HttpBackend` class. Override the `createRequest` method to utilize an [AbortController](https://developer.mozilla.org/en-US/docs/Web/API/AbortController) to handle and capture abort signals. 
-
-> [!WARNING]
-> Overriding `createRequest` replaces everything the default `HttpBackend` does around `fetch`.
-> The example below loses:
-> - the per-attempt timeout, which covers both the response headers and the response body;
-> - the automatic retries of transport errors and of transient `429`, `502`, `503` and `504`
->   responses, including waiting for `Retry-After`;
-> - the typed errors (`HttpTimeoutError`, `HttpRequestFailed`, `HttpResponseError`) that the rest
->   of octez.js expects.
->
-> If you need them, add them to your override: for example, call `cancelRequest` from a timer to
-> keep a timeout.
+#### Create a cancellable `HttpBackend`
+Create a class called `CancellableHttpBackend` which extends the `HttpBackend` class. It adds the signal of its own [AbortController](https://developer.mozilla.org/en-US/docs/Web/API/AbortController) to each request, and leaves the rest to `HttpBackend`: the per-attempt timeout, the retries and the typed errors (`HttpTimeoutError`, `HttpRequestFailed`, `HttpResponseError`) are kept.
 
 ```typescript
+import { HttpBackend, HttpRequestOptions } from '@tezos-x/octez.js-http-utils';
+
 class CancellableHttpBackend extends HttpBackend {
-  private abortController: AbortController;
-  constructor() {
-    super();
-    this.abortController = new AbortController();
-  }
+  private abortController = new AbortController();
 
-  resetAbortController() {
-    this.abortController = new AbortController();
-  }
-
-  cancelRequest() {
+  cancelRequests() {
     this.abortController.abort();
+    // Later requests get a new, unaborted signal
+    this.abortController = new AbortController();
   }
 
-  async createRequest<T>(
-    [...]
-    let response;
-    
-    try {
-      const response = await fetch(urlWithQuery, {
-        keepalive: false,
-        method,
-        headers,
-        body: JSON.stringify(data),
-        signal: this.abortController.signal,
-      });
-
-      if (typeof response === 'undefined') {
-        throw new Error('Response is undefined');
-      }
-
-      // Handle responses with status code >= 400
-      if (response.status >= 400) {
-        const errorData = await response.text();
-        throw new HttpResponseError(
-         ...
-        );
-      }
-
-      if (json) {
-        return response.json() as T;
-      } else {
-        return response.text() as unknown as T;
-      }
-    } catch (e: unknown) {
-      ...
-    } finally {
-      clearTimeout(t);
-    }
-
-    return response.data
-  }
-```   
-
-#### Create a custom `RpcClient`  
-Create a class called `CancellableRpcClient` which extends the `RpcClient` class. Pass its constructor an instance of our `CancellableHttpBackend` class. Lastly, add the `cancelRequest` method which is used to trigger the abort signal.
-
-``` ts
-import { RpcClient } from '@tezos-x/octez.js-rpc';
-
-class CancellableRpcClient extends RpcClient {
-  httpBackend: CancellableHttpBackend;
-
-  constructor(
-    url: string,
-    chain: string = 'main',
-    customHttpBackend: CancellableHttpBackend = new CancellableHttpBackend()
-  ) {
-    super(url, chain, customHttpBackend),
-    this.httpBackend = customHttpBackend;
+  private withSignal(options: HttpRequestOptions): HttpRequestOptions {
+    const signal = options.signal
+      ? AbortSignal.any([options.signal, this.abortController.signal])
+      : this.abortController.signal;
+    return { ...options, signal };
   }
 
-  cancelRequest(){
-    this.httpBackend.cancelRequest();
+  createRequest<T>(options: HttpRequestOptions, data?: object | string): Promise<T> {
+    return super.createRequest<T>(this.withSignal(options), data);
+  }
+
+  createRequestBytes(options: HttpRequestOptions, maxResponseBytes: number): Promise<Uint8Array> {
+    return super.createRequestBytes(this.withSignal(options), maxResponseBytes);
   }
 }
-```   
+```
 
-#### Set the RpcProvider
-Set `CancellableRpcClient` on our `TezosToolkit` instance instead of using the default `RpcClient` class:
+#### Use it in the `RpcClient`
+Pass the backend to the `RpcClient` constructor, and set the `RpcClient` on the `TezosToolkit` instance:
 
-``` ts
+```typescript
 import { TezosToolkit } from '@tezos-x/octez.js';
+import { RpcClient } from '@tezos-x/octez.js-rpc';
 import { InMemorySigner } from '@tezos-x/octez.js-signer';
 
-const signer: any = new InMemorySigner('your_key');
-const customRpcClient = new CancellableRpcClient('your_RPC_URL')  
-const Tezos = new TezosToolkit(customRpcClient);
-Tezos.setSignerProvider(signer);
-```   
- 
-#### Trigger the abort signal
-Now that we've setup the customRpcClient, we can trigger request cancellations by calling:
+const httpBackend = new CancellableHttpBackend();
+const Tezos = new TezosToolkit(new RpcClient('your_RPC_URL', 'main', httpBackend));
+Tezos.setSignerProvider(await InMemorySigner.fromSecretKey('your_key'));
 ```
-await customRpcClient.cancelRequest();
-```   
+
+#### Cancel the requests
+To cancel the requests in progress, call:
+
+```typescript
+httpBackend.cancelRequests();
+```
 
 > [!NOTE]
-> The example provided will abort all RPC calls when triggered. There are unquestionably other methods to override and modify octez.js, and this example is just one of many possible implementations.
+> This example cancels every RPC request in progress when it is triggered. There are other ways to override and modify octez.js, and this example is just one of many possible implementations.
 
 ---
 
@@ -12387,7 +12329,7 @@ point prevents a class of bugs or improves what your users see.
 ## RPC node
 
 - **Use a reliable RPC node.** Run your own node if you expect significant traffic, or use a paid
-  hosted node. Public nodes are listed in [RPC nodes](https://trilitech.github.io/octez.js/pr-182/docs/next/rpc_nodes.md#list-of-community-run-nodes).
+  hosted node. Public nodes are listed in [RPC nodes](https://trilitech.github.io/octez.js/pr-182/docs/next/rpc_nodes.md#community-nodes).
   Test your dApp against the node you will use in production: public nodes may rate-limit
   requests or refuse some endpoints (for example, listing big-map values).
 - **Know the retry policy.** `@tezos-x/octez.js-http-utils` retries a failed request once by default,
@@ -12425,7 +12367,8 @@ point prevents a class of bugs or improves what your users see.
 - **Wait for the confirmation, then check the status.** `await op.confirmation()` resolves when the
   operation is included. With the Wallet API, then check `await op.status() === 'applied'`
   before telling the user that the operation succeeded: an included operation can still have
-  failed, been backtracked or skipped.
+  failed, been backtracked or skipped. Before an action you cannot undo, wait until the block is
+  final (see [Operation flow](https://trilitech.github.io/octez.js/pr-182/docs/next/operation_flow.md)).
 - **Explain failures.** Show a clear message when an operation fails, and say why when you can:
   `TezosOperationError` carries the errors returned by the node, and a `FAILWITH` value can be
   read as described in [FAILWITH errors](https://trilitech.github.io/octez.js/pr-182/docs/next/failwith_errors.md).
@@ -12877,7 +12820,7 @@ The `.send()` method returns an instance of the [`TransactionWalletOperation`](h
 
 2. `._included`: the `_included` property is set to `false` when the transaction is sent to the network and will be updated to `true` when it is included in a block. It can be useful to verify the transaction has been properly included in the blockchain.
 
-3. `.confirmation()`: this method is a crucial promise to use in your code: it will wait until the transaction is confirmed before executing the rest of the code. You can pass a number as an argument if you want to wait for several block confirmations; otherwise it is set to `1` by default. Note that this method returns a promise with different valuable information:
+3. `.confirmation()`: this method is a crucial promise to use in your code: it will wait until the transaction is confirmed before executing the rest of the code. You can pass a number as an argument if you want to wait for several block confirmations; otherwise it uses the `defaultConfirmationCount` setting, which is `1` by default. It does not follow reorganizations: to check that the operation is still in the chain, call `await op.isInCurrentBranch()` (see [Operation flow](https://trilitech.github.io/octez.js/pr-182/docs/next/operation_flow.md)). Note that this method returns a promise with different valuable information:
 
    - `block`: holds details about the block in which the transaction was included, for example, the chain ID, the block level, etc.
 

@@ -22,7 +22,9 @@ await op.confirmation();
 ```
 
 With the Contract API, `confirmation(n)` resolves when the block that includes the operation has `n - 1` blocks on top of
-it in the chain of the current head (one block by default). octez.js checks that the inclusion
+it in the chain of the current head. Without an argument, `n` is the `defaultConfirmationCount`
+setting, which is `1` by default: `confirmation()` then resolves as soon as the operation is
+included. octez.js checks that the inclusion
 block is an ancestor of each new head: if a reorganization drops it, the confirmation waits for
 the operation to be included again. If it is not included again before the confirmation times
 out, `confirmation()` rejects with an `OperationReorgError`, which gives the operation hash, the
@@ -39,10 +41,6 @@ delivering goods or releasing funds elsewhere, wait for `confirmation(3)`.
 ## Wallet API
 Aside from the Contract API, octez.js provides the ability for our users to interact with the Tezos blockchain via the Wallet API. The Wallet API is functionally similar to the Contract API, but it delegates several actions to the wallet (i.e. signing operations).
 
-`confirmation()` of the Wallet API does not follow reorganizations as the Contract API does. To
-check that a wallet operation is still in the chain, call `await op.isInCurrentBranch()` once the
-head is above the inclusion block: before that, it always returns `true`.
-
 ### Installing the Wallet API
 The Wallet API is part of the `@tezos-x/octez.js` package, so the installation method is the exact same as the Contract API in the section above.
 
@@ -57,6 +55,10 @@ npm install @tezos-x/octez.js-dapp-wallet
 ### Using the Wallet API
 
 The Wallet API has a few nuances and can get pretty involved to get started and running. So we've provided a separate document with a more in-depth explanation of the Wallet API. You can find that document [here](https://trilitech.github.io/octez.js/pr-182/docs/26.0.0/wallet_API.md).
+
+`confirmation()` of the Wallet API does not follow reorganizations as the Contract API does. To
+check that a wallet operation is still in the chain, call `await op.isInCurrentBranch()` once the
+head is above the inclusion block: before that, it always returns `true`.
 
 ## Batch API
 
