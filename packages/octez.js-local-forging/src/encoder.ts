@@ -26,6 +26,11 @@ import {
   valueParameterEncoder,
   zarithEncoder,
   slotHeaderEncoder,
+  accountHashEncoder,
+  scriptExprHashEncoder,
+  saltEncoder,
+  rescuePublicKeyEncoder,
+  rescueProofEncoder,
 } from './codec';
 import { CODEC } from './constants';
 import { scriptEncoder } from './michelson/codec';
@@ -55,6 +60,8 @@ import {
   SmartRollupAddMessagesSchema,
   DalPublishCommitmentSchema,
   FailingNoopSchema,
+  InitAccountSchema,
+  SetRescueKeySchema,
 } from './schema/operation';
 
 export type Encoder<T> = (val: T) => string;
@@ -90,6 +97,11 @@ export const encoders: { [key: string]: Encoder<any> } = {
   [CODEC.PADDED_BYTES]: paddedBytesEncoder,
   [CODEC.SMART_ROLLUP_MESSAGE]: smartRollupMessageEncoder,
   [CODEC.SLOT_HEADER]: slotHeaderEncoder,
+  [CODEC.ACCOUNT_HASH]: accountHashEncoder,
+  [CODEC.SCRIPT_EXPR_HASH]: scriptExprHashEncoder,
+  [CODEC.SALT]: saltEncoder,
+  [CODEC.RESCUE_PUBLIC_KEY]: rescuePublicKeyEncoder,
+  [CODEC.RESCUE_PROOF]: rescueProofEncoder,
 };
 
 encoders[CODEC.OPERATION] = operationEncoder(encoders);
@@ -128,3 +140,5 @@ encoders[CODEC.MANAGER] = schemaEncoder(encoders)(ManagerOperationSchema);
 encoders[CODEC.OP_SET_DEPOSITS_LIMIT] = (val) =>
   schemaEncoder(encoders)(SetDepositsLimitSchema)(val);
 encoders[CODEC.OP_FAILING_NOOP] = (val: any) => schemaEncoder(encoders)(FailingNoopSchema)(val);
+encoders[CODEC.OP_INIT_ACCOUNT] = (val: any) => schemaEncoder(encoders)(InitAccountSchema)(val);
+encoders[CODEC.OP_SET_RESCUE_KEY] = (val: any) => schemaEncoder(encoders)(SetRescueKeySchema)(val);

@@ -21,6 +21,7 @@ export * from './errors';
 export * from './michelson/codec';
 export * from './uint8array-consumer';
 export * from './interface';
+export * from './signature';
 export { VERSION } from './version';
 export { ProtocolsHash } from './protocols';
 

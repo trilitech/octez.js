@@ -26,6 +26,11 @@ import {
   valueParameterDecoder,
   zarithDecoder,
   slotHeaderDecoder,
+  accountHashDecoder,
+  scriptExprHashDecoder,
+  saltDecoder,
+  rescuePublicKeyDecoder,
+  rescueProofDecoder,
 } from './codec';
 import { CODEC } from './constants';
 import { scriptDecoder } from './michelson/codec';
@@ -55,6 +60,8 @@ import {
   SmartRollupExecuteOutboxMessageSchema,
   DalPublishCommitmentSchema,
   FailingNoopSchema,
+  InitAccountSchema,
+  SetRescueKeySchema,
 } from './schema/operation';
 import { Uint8ArrayConsumer } from './uint8array-consumer';
 import { toHexString } from './utils';
@@ -92,6 +99,11 @@ export const decoders: { [key: string]: Decoder } = {
   [CODEC.PADDED_BYTES]: paddedBytesDecoder,
   [CODEC.SMART_ROLLUP_MESSAGE]: smartRollupMessageDecoder,
   [CODEC.SLOT_HEADER]: slotHeaderDecoder,
+  [CODEC.ACCOUNT_HASH]: accountHashDecoder,
+  [CODEC.SCRIPT_EXPR_HASH]: scriptExprHashDecoder,
+  [CODEC.SALT]: saltDecoder,
+  [CODEC.RESCUE_PUBLIC_KEY]: rescuePublicKeyDecoder,
+  [CODEC.RESCUE_PROOF]: rescueProofDecoder,
 };
 
 decoders[CODEC.OPERATION] = operationDecoder(decoders);
@@ -138,3 +150,7 @@ decoders[CODEC.OP_DAL_PUBLISH_COMMITMENT] = (val: Uint8ArrayConsumer) =>
 decoders[CODEC.MANAGER] = schemaDecoder(decoders)(ManagerOperationSchema);
 decoders[CODEC.OP_SET_DEPOSITS_LIMIT] = (val: Uint8ArrayConsumer) =>
   schemaDecoder(decoders)(SetDepositsLimitSchema)(val);
+decoders[CODEC.OP_INIT_ACCOUNT] = (val: Uint8ArrayConsumer) =>
+  schemaDecoder(decoders)(InitAccountSchema)(val);
+decoders[CODEC.OP_SET_RESCUE_KEY] = (val: Uint8ArrayConsumer) =>
+  schemaDecoder(decoders)(SetRescueKeySchema)(val);

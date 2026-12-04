@@ -7,6 +7,8 @@ import {
   b58DecodeAndCheckPrefix,
   b58Encode,
   b58DecodePublicKeyHash,
+  b58DecodeAccountHash,
+  ACCOUNT_HASH_TZX_TAG,
   b58DecodePublicKey,
   b58DecodeAddress,
   signaturePrefixes,
@@ -21,6 +23,7 @@ import {
   InvalidSmartRollupAddressError,
   InvalidDalCommitmentError,
   OperationDecodingError,
+  OperationEncodingError,
 } from './errors';
 import BigNumber from 'bignumber.js';
 import { entrypointMapping, entrypointMappingReverse, ENTRYPOINT_MAX_LENGTH } from './constants';
@@ -69,8 +72,23 @@ export const publicKeyHashDecoder = (val: Uint8ArrayConsumer): string => {
     return prefixDecoder(PrefixV2.BLS12_381PublicKeyHash)(val);
   } else if (prefix[0] === 0x04) {
     return prefixDecoder(PrefixV2.MLDSA44PublicKeyHash)(val);
+  } else if (prefix[0] === 0x06) {
+    return prefixDecoder(PrefixV2.FAESTPublicKeyHash)(val);
   }
   throw new OperationDecodingError(`Unknown public key hash tag: ${prefix[0]}`);
+};
+
+/**
+ * Decodes an account hash: a public key hash, or a tzx account hash (tag 0xff). It is the source
+ * of manager operations and the address of user accounts from protocol Alpha on; its encoding of
+ * a public key hash is that of the public key hash.
+ */
+export const accountHashDecoder = (val: Uint8ArrayConsumer): string => {
+  if (val.get(0) === ACCOUNT_HASH_TZX_TAG) {
+    val.consume(1);
+    return prefixDecoder(PrefixV2.TzxAccountHash)(val);
+  }
+  return publicKeyHashDecoder(val);
 };
 
 export const publicKeyHashesDecoder = (val: Uint8ArrayConsumer) => {
@@ -167,7 +185,7 @@ export const pvmKindDecoder = (pvm: Uint8ArrayConsumer): string => {
 
 export const delegateEncoder = (val: string) => {
   if (val) {
-    return boolEncoder(true) + publicKeyHashEncoder(val);
+    return boolEncoder(true) + accountHashEncoder(val);
   } else {
     return boolEncoder(false);
   }
@@ -221,13 +239,27 @@ export const boolDecoder = (val: Uint8ArrayConsumer): boolean => {
 export const delegateDecoder = (val: Uint8ArrayConsumer) => {
   const hasDelegate = boolDecoder(val);
   if (hasDelegate) {
-    return publicKeyHashDecoder(val);
+    return accountHashDecoder(val);
   }
 };
 
 export const publicKeyHashEncoder = (val: string) => {
   try {
     return b58DecodePublicKeyHash(val);
+  } catch (err: unknown) {
+    throw new InvalidKeyHashError(
+      val,
+      err instanceof ParameterValidationError ? err.result : undefined
+    );
+  }
+};
+
+/**
+ * Encodes an account hash: a public key hash, or a tzx account hash (tag 0xff).
+ */
+export const accountHashEncoder = (val: string) => {
+  try {
+    return b58DecodeAccountHash(val);
   } catch (err: unknown) {
     throw new InvalidKeyHashError(
       val,
@@ -280,13 +312,16 @@ export const smartContractAddressEncoder = (val: string): string => b58DecodeAdd
 
 export const publicKeyDecoder = (val: Uint8ArrayConsumer) => {
   const preamble = val.consume(1);
-  const prefix = [
-    PrefixV2.Ed25519PublicKey,
-    PrefixV2.Secp256k1PublicKey,
-    PrefixV2.P256PublicKey,
-    PrefixV2.BLS12_381PublicKey,
-    PrefixV2.MLDSA44PublicKey,
-  ][preamble[0]];
+  const prefix = (
+    {
+      0: PrefixV2.Ed25519PublicKey,
+      1: PrefixV2.Secp256k1PublicKey,
+      2: PrefixV2.P256PublicKey,
+      3: PrefixV2.BLS12_381PublicKey,
+      4: PrefixV2.MLDSA44PublicKey,
+      6: PrefixV2.FAESTPublicKey,
+    } as Record<number, PrefixV2 | undefined>
+  )[preamble[0]];
   if (prefix === undefined) {
     throw new InvalidPublicKeyError(undefined, ValidationResult.NO_PREFIX_MATCHED);
   }
@@ -312,7 +347,7 @@ export const addressDecoder = (val: Uint8ArrayConsumer) => {
   const preamble = val.consume(1);
   switch (preamble[0]) {
     case 0x00:
-      return publicKeyHashDecoder(val);
+      return accountHashDecoder(val);
     case 0x01: {
       const address = prefixDecoder(PrefixV2.ContractHash)(val);
       val.consume(1);
@@ -575,3 +610,54 @@ export const slotHeaderDecoder = (val: Uint8ArrayConsumer) => {
     commitment_proof: toHexString(val.consume(96)), // rpcForger expect commitment_proof bytes to be len 96
   };
 };
+
+/** The code reference of an Init_account: a script expression hash (expr...). */
+export const scriptExprHashEncoder = prefixEncoder(PrefixV2.ScriptExpr);
+export const scriptExprHashDecoder = prefixDecoder(PrefixV2.ScriptExpr);
+
+/** The maximal length of the salt of an Init_account, as in Octez. */
+export const MAX_INIT_ACCOUNT_SALT_LENGTH = 32;
+
+/** The salt of an Init_account: at most 32 bytes, with a one-byte length. */
+export const saltEncoder = (val: string): string => {
+  if (!/^([0-9a-fA-F]{2})*$/.test(val) || val.length / 2 > MAX_INIT_ACCOUNT_SALT_LENGTH) {
+    throw new OperationEncodingError(
+      `Invalid salt "${val}": expected at most ${MAX_INIT_ACCOUNT_SALT_LENGTH} bytes in hexadecimal`
+    );
+  }
+  return pad(val.length / 2, 2) + val.toLowerCase();
+};
+
+export const saltDecoder = (val: Uint8ArrayConsumer): string => {
+  const length = val.consume(1)[0];
+  if (length > MAX_INIT_ACCOUNT_SALT_LENGTH) {
+    throw new OperationDecodingError(`Invalid salt length: ${length}`);
+  }
+  return toHexString(val.consume(length));
+};
+
+/** The binary length of an LMS public key (LMS_SHA256_M32_H5, LMOTS_SHA256_N32_W8). */
+export const RESCUE_PUBLIC_KEY_LENGTH = 56;
+/** The binary length of an LMS signature (LMS_SHA256_M32_H5, LMOTS_SHA256_N32_W8). */
+export const RESCUE_PROOF_LENGTH = 1292;
+
+const fixedBytesEncoder = (name: string, length: number) => (val: string) => {
+  if (typeof val !== 'string' || !new RegExp(`^[0-9a-fA-F]{${length * 2}}$`).test(val)) {
+    throw new OperationEncodingError(`Invalid ${name}: expected ${length} bytes in hexadecimal`);
+  }
+  return val.toLowerCase();
+};
+
+const fixedBytesDecoder = (length: number) => (val: Uint8ArrayConsumer) =>
+  toHexString(val.consume(length));
+
+/** The public key of a rescue key: an LMS public key (56 bytes, in hexadecimal). */
+export const rescuePublicKeyEncoder = fixedBytesEncoder(
+  'rescue public key',
+  RESCUE_PUBLIC_KEY_LENGTH
+);
+export const rescuePublicKeyDecoder = fixedBytesDecoder(RESCUE_PUBLIC_KEY_LENGTH);
+
+/** The proof of possession of a rescue key: an LMS signature (1292 bytes, in hexadecimal). */
+export const rescueProofEncoder = fixedBytesEncoder('rescue key proof', RESCUE_PROOF_LENGTH);
+export const rescueProofDecoder = fixedBytesDecoder(RESCUE_PROOF_LENGTH);

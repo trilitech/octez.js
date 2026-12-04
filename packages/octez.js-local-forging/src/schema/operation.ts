@@ -19,7 +19,7 @@ export const ActivationSchema = {
 };
 
 export const RevealSchema = {
-  source: CODEC.PKH,
+  source: CODEC.ACCOUNT_HASH,
   fee: CODEC.ZARITH,
   counter: CODEC.ZARITH,
   gas_limit: CODEC.ZARITH,
@@ -29,7 +29,7 @@ export const RevealSchema = {
 };
 
 export const DelegationSchema = {
-  source: CODEC.PKH,
+  source: CODEC.ACCOUNT_HASH,
   fee: CODEC.ZARITH,
   counter: CODEC.ZARITH,
   gas_limit: CODEC.ZARITH,
@@ -38,7 +38,7 @@ export const DelegationSchema = {
 };
 
 export const TransactionSchema = {
-  source: CODEC.PKH,
+  source: CODEC.ACCOUNT_HASH,
   fee: CODEC.ZARITH,
   counter: CODEC.ZARITH,
   gas_limit: CODEC.ZARITH,
@@ -49,7 +49,7 @@ export const TransactionSchema = {
 };
 
 export const OriginationSchema = {
-  source: CODEC.PKH,
+  source: CODEC.ACCOUNT_HASH,
   fee: CODEC.ZARITH,
   counter: CODEC.ZARITH,
   gas_limit: CODEC.ZARITH,
@@ -60,7 +60,7 @@ export const OriginationSchema = {
 };
 
 export const BallotSchema = {
-  source: CODEC.PKH,
+  source: CODEC.ACCOUNT_HASH,
   period: CODEC.INT32,
   proposal: CODEC.PROPOSAL,
   ballot: CODEC.BALLOT_STATEMENT,
@@ -87,13 +87,13 @@ export const SeedNonceRevelationSchema = {
 };
 
 export const ProposalsSchema = {
-  source: CODEC.PKH,
+  source: CODEC.ACCOUNT_HASH,
   period: CODEC.INT32,
   proposals: CODEC.PROPOSAL_ARR,
 };
 
 export const RegisterGlobalConstantSchema = {
-  source: CODEC.PKH,
+  source: CODEC.ACCOUNT_HASH,
   fee: CODEC.ZARITH,
   counter: CODEC.ZARITH,
   gas_limit: CODEC.ZARITH,
@@ -102,7 +102,7 @@ export const RegisterGlobalConstantSchema = {
 };
 
 export const TransferTicketSchema = {
-  source: CODEC.PKH,
+  source: CODEC.ACCOUNT_HASH,
   fee: CODEC.ZARITH,
   counter: CODEC.ZARITH,
   gas_limit: CODEC.ZARITH,
@@ -116,7 +116,7 @@ export const TransferTicketSchema = {
 };
 
 export const IncreasePaidStorageSchema = {
-  source: CODEC.PKH,
+  source: CODEC.ACCOUNT_HASH,
   fee: CODEC.ZARITH,
   counter: CODEC.ZARITH,
   gas_limit: CODEC.ZARITH,
@@ -126,7 +126,7 @@ export const IncreasePaidStorageSchema = {
 };
 
 export const UpdateConsensusKeySchema = {
-  source: CODEC.PKH,
+  source: CODEC.ACCOUNT_HASH,
   fee: CODEC.ZARITH,
   counter: CODEC.ZARITH,
   gas_limit: CODEC.ZARITH,
@@ -136,7 +136,7 @@ export const UpdateConsensusKeySchema = {
 };
 
 export const UpdateCompanionKeySchema = {
-  source: CODEC.PKH,
+  source: CODEC.ACCOUNT_HASH,
   fee: CODEC.ZARITH,
   counter: CODEC.ZARITH,
   gas_limit: CODEC.ZARITH,
@@ -147,12 +147,12 @@ export const UpdateCompanionKeySchema = {
 
 export const DrainDelegateSchema = {
   consensus_key: CODEC.PKH,
-  delegate: CODEC.PKH,
-  destination: CODEC.PKH,
+  delegate: CODEC.ACCOUNT_HASH,
+  destination: CODEC.ACCOUNT_HASH,
 };
 
 export const SetDepositsLimitSchema = {
-  source: CODEC.PKH,
+  source: CODEC.ACCOUNT_HASH,
   fee: CODEC.ZARITH,
   counter: CODEC.ZARITH,
   gas_limit: CODEC.ZARITH,
@@ -161,7 +161,7 @@ export const SetDepositsLimitSchema = {
 };
 
 export const SmartRollupOriginateSchema = {
-  source: CODEC.PKH,
+  source: CODEC.ACCOUNT_HASH,
   fee: CODEC.ZARITH,
   counter: CODEC.ZARITH,
   gas_limit: CODEC.ZARITH,
@@ -173,7 +173,7 @@ export const SmartRollupOriginateSchema = {
 };
 
 export const SmartRollupAddMessagesSchema = {
-  source: CODEC.PKH,
+  source: CODEC.ACCOUNT_HASH,
   fee: CODEC.ZARITH,
   counter: CODEC.ZARITH,
   gas_limit: CODEC.ZARITH,
@@ -182,7 +182,7 @@ export const SmartRollupAddMessagesSchema = {
 };
 
 export const SmartRollupExecuteOutboxMessageSchema = {
-  source: CODEC.PKH,
+  source: CODEC.ACCOUNT_HASH,
   fee: CODEC.ZARITH,
   counter: CODEC.ZARITH,
   gas_limit: CODEC.ZARITH,
@@ -193,12 +193,33 @@ export const SmartRollupExecuteOutboxMessageSchema = {
 };
 
 export const DalPublishCommitmentSchema = {
-  source: CODEC.PKH,
+  source: CODEC.ACCOUNT_HASH,
   fee: CODEC.ZARITH,
   counter: CODEC.ZARITH,
   gas_limit: CODEC.ZARITH,
   storage_limit: CODEC.ZARITH,
   slot_header: CODEC.SLOT_HEADER,
+};
+
+export const InitAccountSchema = {
+  source: CODEC.ACCOUNT_HASH,
+  fee: CODEC.ZARITH,
+  counter: CODEC.ZARITH,
+  gas_limit: CODEC.ZARITH,
+  storage_limit: CODEC.ZARITH,
+  code_ref: CODEC.SCRIPT_EXPR_HASH,
+  initial_storage: CODEC.VALUE,
+  salt: CODEC.SALT,
+};
+
+export const SetRescueKeySchema = {
+  source: CODEC.ACCOUNT_HASH,
+  fee: CODEC.ZARITH,
+  counter: CODEC.ZARITH,
+  gas_limit: CODEC.ZARITH,
+  storage_limit: CODEC.ZARITH,
+  public_key: CODEC.RESCUE_PUBLIC_KEY,
+  proof: CODEC.RESCUE_PROOF,
 };
 
 export const FailingNoopSchema = {
