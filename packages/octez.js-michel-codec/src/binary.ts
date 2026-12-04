@@ -361,6 +361,9 @@ enum PublicKeyHashID {
   P256 = 2,
   BLS12_381 = 3,
   MLDSA44 = 4,
+  FAEST = 6,
+  // The tag of tzx account hashes (stateful accounts), next to public key hashes, as in Octez.
+  TZX = 255,
 }
 
 type AddressType =
@@ -369,6 +372,8 @@ type AddressType =
   | 'P256PublicKeyHash'
   | 'BLS12_381PublicKeyHash'
   | 'MLDSA44PublicKeyHash'
+  | 'FAESTPublicKeyHash'
+  | 'TzxAccountHash'
   | 'ContractHash'
   | 'RollupAddress'
   | 'SmartRollupAddress'
@@ -380,7 +385,9 @@ export interface Address {
   entryPoint?: string;
 }
 
-function readPublicKeyHash(rd: Reader): Address {
+// A user account is a public key hash or, from protocol Alpha on, a tzx account hash; a key
+// hash is a public key hash only.
+function readPublicKeyHash(rd: Reader, allowTzx = false): Address {
   let type: AddressType;
   const tag = rd.readUint8();
   switch (tag) {
@@ -399,6 +406,15 @@ function readPublicKeyHash(rd: Reader): Address {
     case PublicKeyHashID.MLDSA44:
       type = 'MLDSA44PublicKeyHash';
       break;
+    case PublicKeyHashID.FAEST:
+      type = 'FAESTPublicKeyHash';
+      break;
+    case PublicKeyHashID.TZX:
+      if (!allowTzx) {
+        throw new Error(`unknown public key hash tag: ${tag}`);
+      }
+      type = 'TzxAccountHash';
+      break;
     default:
       throw new Error(`unknown public key hash tag: ${tag}`);
   }
@@ -410,7 +426,7 @@ function readAddress(rd: Reader): Address {
   const tag = rd.readUint8();
   switch (tag) {
     case ContractID.Implicit:
-      address = readPublicKeyHash(rd);
+      address = readPublicKeyHash(rd, true);
       break;
 
     case ContractID.Originated:
@@ -467,6 +483,12 @@ function writePublicKeyHash(a: Address, w: Writer): void {
     case 'MLDSA44PublicKeyHash':
       tag = PublicKeyHashID.MLDSA44;
       break;
+    case 'FAESTPublicKeyHash':
+      tag = PublicKeyHashID.FAEST;
+      break;
+    case 'TzxAccountHash':
+      tag = PublicKeyHashID.TZX;
+      break;
     default:
       throw new Error(`unexpected address type: ${a.type}`);
   }
@@ -513,6 +535,7 @@ enum PublicKeyID {
   P256 = 2,
   BLS12_381 = 3,
   MLDSA44 = 4,
+  FAEST = 6,
 }
 
 export type PublicKeyType =
@@ -520,7 +543,8 @@ export type PublicKeyType =
   | 'SECP256K1PublicKey'
   | 'P256PublicKey'
   | 'BLS12_381PublicKey'
-  | 'MLDSA44PublicKey';
+  | 'MLDSA44PublicKey'
+  | 'FAESTPublicKey';
 export interface PublicKey {
   type: PublicKeyType;
   publicKey: number[] | Uint8Array;
@@ -551,6 +575,10 @@ function readPublicKey(rd: Reader): PublicKey {
       type = 'MLDSA44PublicKey';
       ln = 1312;
       break;
+    case PublicKeyID.FAEST:
+      type = 'FAESTPublicKey';
+      ln = 32;
+      break;
     default:
       throw new Error(`unknown public key tag: ${tag}`);
   }
@@ -574,6 +602,9 @@ function writePublicKey(pk: PublicKey, w: Writer): void {
       break;
     case 'MLDSA44PublicKey':
       tag = PublicKeyID.MLDSA44;
+      break;
+    case 'FAESTPublicKey':
+      tag = PublicKeyID.FAEST;
       break;
     default:
       throw new Error(`unexpected public key type: ${pk.type}`);
@@ -962,6 +993,7 @@ const getWriteTransformFunc = (t: MichelsonType): WriteTransformFunc => {
             'P256Signature',
             'BLS12_381Signature',
             'MLDSA44Signature',
+            'FAESTSignature',
             'GenericSignature'
           );
           if (sig === null) {
@@ -987,7 +1019,8 @@ const getWriteTransformFunc = (t: MichelsonType): WriteTransformFunc => {
             'SECP256K1PublicKeyHash',
             'P256PublicKeyHash',
             'BLS12_381PublicKeyHash',
-            'MLDSA44PublicKeyHash'
+            'MLDSA44PublicKeyHash',
+            'FAESTPublicKeyHash'
           );
           if (pkh === null) {
             throw new MichelsonTypeError(t, `key hash base58 expected: ${d.string}`, d);
@@ -1014,7 +1047,8 @@ const getWriteTransformFunc = (t: MichelsonType): WriteTransformFunc => {
             'SECP256K1PublicKey',
             'P256PublicKey',
             'BLS12_381PublicKey',
-            'MLDSA44PublicKey'
+            'MLDSA44PublicKey',
+            'FAESTPublicKey'
           );
           if (key === null) {
             throw new MichelsonTypeError(t, `public key base58 expected: ${d.string}`, d);
@@ -1046,6 +1080,8 @@ const getWriteTransformFunc = (t: MichelsonType): WriteTransformFunc => {
             'P256PublicKeyHash',
             'BLS12_381PublicKeyHash',
             'MLDSA44PublicKeyHash',
+            'FAESTPublicKeyHash',
+            'TzxAccountHash',
             'ContractHash',
             'RollupAddress',
             'SmartRollupAddress',
@@ -1328,11 +1364,13 @@ const getReadTransformFuncs = (t: MichelsonType): ReadTransformFuncs => {
             throw new MichelsonTypeError(t, `can't parse bytes: ${d.bytes}`, d);
           }
           const type =
-            bytes.length === 2420
-              ? 'MLDSA44Signature'
-              : bytes.length === 96
-                ? 'BLS12_381Signature'
-                : 'GenericSignature';
+            bytes.length === 5170
+              ? 'FAESTSignature'
+              : bytes.length === 2420
+                ? 'MLDSA44Signature'
+                : bytes.length === 96
+                  ? 'BLS12_381Signature'
+                  : 'GenericSignature';
           return { string: encodeTezosID(type, bytes) };
         },
       ];

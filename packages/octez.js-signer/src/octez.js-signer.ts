@@ -8,6 +8,7 @@ export * from './derivation-tools';
 export * from './helpers';
 export { InvalidPassphraseError, InvalidMnemonicError } from './errors';
 export { PublicKey } from './key-interface';
+export { FAESTPublicKey } from './faest-key';
 
 export { mnemonicToEntropy } from './mnemonic';
 export { entropyToMnemonic } from './mnemonic';

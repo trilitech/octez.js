@@ -25,6 +25,7 @@ import {
 import { SigningKey, isPOP, PublicKey } from './key-interface';
 import { BLSKey, BLSPublicKey } from './bls-key';
 import { MLDSAKey, MLDSAPublicKey } from './mldsa-key';
+import { FAESTPublicKey } from './faest-key';
 import { sha512 } from '@noble/hashes/sha2.js';
 
 type KeyPrefix =
@@ -235,6 +236,7 @@ export function publicKeyFromString(src: string): PublicKey {
     PrefixV2.P256PublicKey,
     PrefixV2.BLS12_381PublicKey,
     PrefixV2.MLDSA44PublicKey,
+    PrefixV2.FAESTPublicKey,
   ]);
 
   switch (pre) {
@@ -248,5 +250,7 @@ export function publicKeyFromString(src: string): PublicKey {
       return new BLSPublicKey(keyData);
     case PrefixV2.MLDSA44PublicKey:
       return new MLDSAPublicKey(keyData);
+    case PrefixV2.FAESTPublicKey:
+      return new FAESTPublicKey(keyData);
   }
 }

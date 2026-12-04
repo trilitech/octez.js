@@ -51,6 +51,9 @@ export class SignatureToken extends ComparableToken {
       if (val.bytes.length === 4840) {
         return b58Encode(val.bytes, PrefixV2.MLDSA44Signature);
       }
+      if (val.bytes.length === 10340) {
+        return b58Encode(val.bytes, PrefixV2.FAESTSignature);
+      }
     }
     return val.bytes;
   }

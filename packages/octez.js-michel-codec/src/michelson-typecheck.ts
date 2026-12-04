@@ -507,7 +507,8 @@ function assertDataValidInternal(d: MichelsonData, t: MichelsonType, ctx: Contex
           'SECP256K1PublicKeyHash',
           'P256PublicKeyHash',
           'BLS12_381PublicKeyHash',
-          'MLDSA44PublicKeyHash'
+          'MLDSA44PublicKeyHash',
+          'FAESTPublicKeyHash'
         ) !== null
       ) {
         return;
@@ -550,6 +551,8 @@ function assertDataValidInternal(d: MichelsonData, t: MichelsonType, ctx: Contex
             'P256PublicKeyHash',
             'BLS12_381PublicKeyHash',
             'MLDSA44PublicKeyHash',
+            'FAESTPublicKeyHash',
+            'TzxAccountHash',
             'ContractHash',
             'RollupAddress',
             'SmartRollupAddress',
@@ -575,7 +578,9 @@ function assertDataValidInternal(d: MichelsonData, t: MichelsonType, ctx: Contex
             addrType === 'SECP256K1PublicKeyHash' ||
             addrType === 'P256PublicKeyHash' ||
             addrType === 'BLS12_381PublicKeyHash' ||
-            addrType === 'MLDSA44PublicKeyHash')
+            addrType === 'MLDSA44PublicKeyHash' ||
+            addrType === 'FAESTPublicKeyHash' ||
+            addrType === 'TzxAccountHash')
         ) {
           const paramArg = t.args[0];
           const paramPrim = 'prim' in paramArg ? paramArg.prim : 'pair';
@@ -612,7 +617,8 @@ function assertDataValidInternal(d: MichelsonData, t: MichelsonType, ctx: Contex
           'SECP256K1PublicKey',
           'P256PublicKey',
           'BLS12_381PublicKey',
-          'MLDSA44PublicKey'
+          'MLDSA44PublicKey',
+          'FAESTPublicKey'
         ) !== null
       ) {
         return;
@@ -635,7 +641,7 @@ function assertDataValidInternal(d: MichelsonData, t: MichelsonType, ctx: Contex
     case 'signature': {
       const bytes = 'bytes' in d ? parseBytes(d.bytes) : null;
       if (
-        (bytes !== null && [64, 96, 2420].includes(bytes.length)) ||
+        (bytes !== null && [64, 96, 2420, 5170].includes(bytes.length)) ||
         ('string' in d &&
           checkDecodeTezosID(
             d.string,
@@ -644,6 +650,7 @@ function assertDataValidInternal(d: MichelsonData, t: MichelsonType, ctx: Contex
             'P256Signature',
             'BLS12_381Signature',
             'MLDSA44Signature',
+            'FAESTSignature',
             'GenericSignature'
           ) !== null)
       ) {
