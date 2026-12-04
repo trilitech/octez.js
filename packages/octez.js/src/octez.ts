@@ -36,7 +36,12 @@ import { Injector } from './injector/interface';
 import { RpcInjector } from './injector/rpc-injector';
 import { FieldNumberingStrategy, Token } from '@tezos-x/octez.js-michelson-encoder';
 
-export { FieldNumberingStrategy, Token, MichelsonMap, UnitValue } from '@tezos-x/octez.js-michelson-encoder';
+export {
+  FieldNumberingStrategy,
+  Token,
+  MichelsonMap,
+  UnitValue,
+} from '@tezos-x/octez.js-michelson-encoder';
 export { Forger, ForgeParams, ForgeResponse } from '@tezos-x/octez.js-local-forging';
 export * from './constants';
 export * from './context';
@@ -47,6 +52,14 @@ export { CompositeForger } from './forger/composite-forger';
 export { RpcForger } from './forger/rpc-forger';
 export * from './operations';
 export { OperationBatch } from './batch/rpc-batch-provider';
+export { StatefulAccountSigner } from './signer/stateful-account-signer';
+export {
+  NamedKeySigning,
+  StatefulAccountSignerError,
+  getNamedKeySigning,
+  operationSignatureSize,
+  signOperation,
+} from './signer/named-key-signing';
 export {
   InvalidBigMapParameterError,
   PermissionDeniedError,

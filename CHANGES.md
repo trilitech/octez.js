@@ -17,13 +17,43 @@ Releases up to v25.0.0 are described in the
 
 ### Breaking changes
 
+- **rpc**: the signature of an operation (`OperationObject.signature`, `OperationEntry.signature`)
+  is now `OperationSignature`: a Base58Check string, or a named-key signature
+  (`NamedKeySignature`) on the operations of stateful accounts. Code which reads it as a string
+  must handle the object.
+
 ### Features
+
+- **octez.js**, **local-forging**, **rpc**, **utils**, **michel-codec**, **michelson-encoder**,
+  **signer**: stateful accounts of protocol Alpha. Byte for byte as Octez:
+  - tzx addresses (`tzx...`, binary tag `0xff`) as user accounts and Michelson addresses, and
+    FAEST-128f keys, key hashes (`tz7`) and multipart signatures (`fasig...`); octez.js decodes and
+    encodes them but does not sign or verify with FAEST keys;
+  - named-key signatures (`For_auth`): `forAuthSignedSuffix`, `forgeSignedOperation` and
+    `parseSignedOperation` in local-forging; octez.js signs every manager operation of a stateful
+    account with the key of its keyring which is the key of the signer, simulates it without
+    signature and prices its larger signature; `StatefulAccountSigner` signs for a tzx account,
+    or for an account whose keys were rotated, optionally under a key name; a `keyName` on a
+    transfer, a contract call (`send`) or a batch (its operations or `send`) overrides it;
+  - the operations `init_account` (tag 116) and `set_rescue_key` (tag 117): types, forging,
+    `withInitAccount` and `withSetRescueKey` on batches;
+  - keyrings, tzx addresses, the upgrade of an account and rescue keys in utils:
+    `computeTzxAddress`, `computeAuthenticatorHash`, `keyringStorage`, `setKeysParameter`,
+    `addKeyParameter`, `removeKeyParameter`, `upgradeConsentStatement`, `packUpgradeConsent`,
+    `verifyUpgradeConsent`, `upgradeParameter` (the call to the upgrader at
+    `KT1UpgradeToStatefuLAccountNow2YZN5k`), `rescueKeyProofMessage` and `verifyRescueKeyProof`
+    (LMS, RFC 8554);
+  - the RPCs `getAuthenticatorHash`, `getAuthenticatorKeys`, `getRescueKey`,
+    `getUpgraderContractHash` and `isRescueKeyProvisioned` (optional in `RpcClientInterface`).
 
 ### Fixes
 
 ### Dependencies
 
 ### Internal
+
+- Octez reference vectors of stateful accounts (`test-fixtures/stateful-accounts.ts`), generated
+  by `scripts/generate-stateful-account-fixtures.mjs` from an octez-client of protocol Alpha.
 
 ## v26.0.0 (2026-12-03)
 

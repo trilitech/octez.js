@@ -27,6 +27,10 @@ import {
   RPCUpdateConsensusKeyOperation,
   UpdateCompanionKeyParams,
   RPCUpdateCompanionKeyOperation,
+  InitAccountParams,
+  RPCInitAccountOperation,
+  SetRescueKeyParams,
+  RPCSetRescueKeyOperation,
   SmartRollupAddMessagesParams,
   RPCSmartRollupAddMessagesOperation,
   SmartRollupOriginateParams,
@@ -37,7 +41,13 @@ import {
   RPCActivateOperation,
 } from '../operations/types';
 import { getRevealGasLimit } from '../constants';
-import { format } from '@tezos-x/octez.js-utils';
+import {
+  computeTzxAddress,
+  format,
+  InvalidAddressError,
+  keyringCodeRef,
+  keyringStorage,
+} from '@tezos-x/octez.js-utils';
 import {
   InvalidCodeParameter,
   InvalidInitParameter,
@@ -310,6 +320,51 @@ export const createUpdateCompanionKeyOperation = async ({
     pk,
     proof,
   } as RPCUpdateCompanionKeyOperation;
+};
+
+export const createInitAccountOperation = async ({
+  source,
+  fee,
+  gasLimit,
+  storageLimit,
+  keys,
+  salt,
+}: InitAccountParams) => {
+  if (computeTzxAddress(keys, salt) !== source) {
+    throw new InvalidAddressError(
+      source,
+      'is not the tzx address committed by this keyring and salt (see computeTzxAddress)'
+    );
+  }
+  return {
+    kind: OpKind.INIT_ACCOUNT,
+    source,
+    fee,
+    gas_limit: gasLimit,
+    storage_limit: storageLimit,
+    code_ref: keyringCodeRef(),
+    initial_storage: keyringStorage(keys),
+    salt: salt.toLowerCase(),
+  } as RPCInitAccountOperation;
+};
+
+export const createSetRescueKeyOperation = async ({
+  source,
+  fee,
+  gasLimit,
+  storageLimit,
+  publicKey,
+  proof,
+}: SetRescueKeyParams) => {
+  return {
+    kind: OpKind.SET_RESCUE_KEY,
+    source,
+    fee,
+    gas_limit: gasLimit,
+    storage_limit: storageLimit,
+    public_key: publicKey.toLowerCase(),
+    proof: proof.toLowerCase(),
+  } as RPCSetRescueKeyOperation;
 };
 
 export const createSmartRollupAddMessagesOperation = async ({
