@@ -23,6 +23,8 @@ export * from './operation-hash';
 export { format } from './format';
 // Re-export Tezos X cross-runtime helpers
 export * from './tezosx';
+// Re-export stateful accounts: keyrings, tzx addresses, upgrades and rescue keys
+export * from './stateful-account';
 
 /** Descriptive alias of getPkhfromPk. Keeps the same supported keys and errors. */
 export { getPkhfromPk as getPublicKeyHashFromPublicKey } from './encoding';
