@@ -34,6 +34,8 @@ export const addressPrefixes = [
   PrefixV2.Ed25519PublicKeyHash,
   PrefixV2.BLS12_381PublicKeyHash,
   PrefixV2.MLDSA44PublicKeyHash,
+  PrefixV2.FAESTPublicKeyHash,
+  PrefixV2.TzxAccountHash,
   PrefixV2.ContractHash,
   PrefixV2.SmartRollupHash,
   // PrefixV2.ZkRollupHash,
@@ -48,6 +50,7 @@ export const publicKeyPrefixes = [
   PrefixV2.Ed25519PublicKey,
   PrefixV2.BLS12_381PublicKey,
   PrefixV2.MLDSA44PublicKey,
+  PrefixV2.FAESTPublicKey,
 ];
 
 /**
@@ -59,7 +62,16 @@ export const publicKeyHashPrefixes = [
   PrefixV2.Ed25519PublicKeyHash,
   PrefixV2.BLS12_381PublicKeyHash,
   PrefixV2.MLDSA44PublicKeyHash,
+  PrefixV2.FAESTPublicKeyHash,
 ];
+
+/**
+ * list of prefixes that can be used to decode an account hash: the source of a manager
+ * operation, or the address of a user account (a public key hash, or a tzx account hash).
+ * As in Octez, the hash of a FAEST key (tz7) decodes, although the protocol refuses to credit
+ * such an account: FAEST keys only live in the keyrings of stateful accounts.
+ */
+export const accountHashPrefixes = [...publicKeyHashPrefixes, PrefixV2.TzxAccountHash];
 
 /**
  * list of prefixes that can be used to decode a signature
@@ -70,14 +82,97 @@ export const signaturePrefixes = [
   PrefixV2.Ed25519Signature,
   PrefixV2.BLS12_381Signature,
   PrefixV2.MLDSA44Signature,
+  PrefixV2.FAESTSignature,
   PrefixV2.GenericSignature,
 ];
 
-// Use all known prefixes so a valid but disallowed identifier still reports PREFIX_NOT_ALLOWED.
+/**
+ * The Base58Check encodings which are cut in several parts (see {@link b58Encode}): a FAEST
+ * signature (5170 bytes) is too long to be decoded cheaply in one piece.
+ */
+const multipartChunkLength: Partial<Record<PrefixV2, number>> = {
+  [PrefixV2.FAESTSignature]: 1024,
+};
+
+/**
+ * The separator of the parts of a multipart Base58Check encoding.
+ */
+export const MULTIPART_SEPARATOR = '.';
+
+function multipartChunkSizes(pre: PrefixV2, chunkLength: number): number[] {
+  const sizes: number[] = [];
+  let remaining = prefixV2[pre].length + payloadLength[pre];
+  while (remaining > 0) {
+    const size = Math.min(chunkLength, remaining);
+    sizes.push(size);
+    remaining -= size;
+  }
+  return sizes;
+}
+
+// Decodes a multipart Base58Check string: each part is Base58Check, and the concatenation of the
+// decoded parts is a prefix and its payload, cut in parts of the chunk length of the prefix.
+function b58DecodeMultipart(src: string): [Uint8Array, PrefixV2] {
+  const parts = src.split(MULTIPART_SEPARATOR);
+  for (const [p, chunkLength] of Object.entries(multipartChunkLength) as [PrefixV2, number][]) {
+    const sizes = multipartChunkSizes(p, chunkLength);
+    if (parts.length !== sizes.length) continue;
+    const maxPartLength = Math.ceil(((chunkLength + 4) * Math.log(256)) / Math.log(58));
+    const chunks: Uint8Array[] = [];
+    for (let i = 0; i < parts.length; i++) {
+      if (parts[i].length > maxPartLength) {
+        throw new ParameterValidationError(ValidationResult.INVALID_LENGTH);
+      }
+      const chunk = b58CheckDecode(parts[i]);
+      if (chunk.length !== sizes[i]) {
+        throw new ParameterValidationError(ValidationResult.INVALID_LENGTH);
+      }
+      chunks.push(chunk);
+    }
+    const buf = new Uint8Array(sizes.reduce((a, b) => a + b, 0));
+    let offset = 0;
+    for (const chunk of chunks) {
+      buf.set(chunk, offset);
+      offset += chunk.length;
+    }
+    const pre = prefixV2[p];
+    if (buf.slice(0, pre.length).every((v, i) => v == pre[i])) {
+      return [buf.slice(pre.length), p];
+    }
+  }
+  throw new ParameterValidationError(ValidationResult.NO_PREFIX_MATCHED);
+}
+
+function b58CheckDecode(src: string): Uint8Array {
+  try {
+    return bs58check.decode(src);
+  } catch (err: unknown) {
+    if (err instanceof Error) {
+      if (err.message.includes('checksum')) {
+        throw new ParameterValidationError(ValidationResult.INVALID_CHECKSUM);
+      } else {
+        throw new ParameterValidationError(ValidationResult.INVALID_ENCODING);
+      }
+    } else {
+      throw err;
+    }
+  }
+}
+
+// Use all known single-part prefixes so a valid but disallowed identifier still reports
+// PREFIX_NOT_ALLOWED. Multipart encodings are bounded part by part.
 const maxPrefixedBase58Length = Math.max(
-  ...Object.values(PrefixV2).map((p) =>
-    Math.ceil(((prefixV2[p].length + payloadLength[p] + 4) * Math.log(256)) / Math.log(58))
-  )
+  ...Object.values(PrefixV2)
+    .filter((p) => multipartChunkLength[p] === undefined)
+    .map((p) =>
+      Math.ceil(((prefixV2[p].length + payloadLength[p] + 4) * Math.log(256)) / Math.log(58))
+    )
+);
+const maxMultipartBase58Length = Math.max(
+  ...(Object.entries(multipartChunkLength) as [PrefixV2, number][]).map(([p, chunkLength]) => {
+    const parts = multipartChunkSizes(p, chunkLength).length;
+    return parts * Math.ceil(((chunkLength + 4) * Math.log(256)) / Math.log(58)) + parts - 1;
+  })
 );
 
 /**
@@ -107,30 +202,27 @@ export function b58DecodeAndCheckPrefix<T extends readonly PrefixV2[]>(
   allowed?: T,
   payloadOnly?: boolean
 ): [Uint8Array, T[number]] | Uint8Array {
+  if (typeof src === 'string' && src.includes(MULTIPART_SEPARATOR)) {
+    if (src.length > maxMultipartBase58Length) {
+      throw new ParameterValidationError(ValidationResult.INVALID_LENGTH);
+    }
+    const [payload, p] = b58DecodeMultipart(src);
+    if (allowed !== undefined && allowed.indexOf(p) < 0) {
+      throw new ParameterValidationError(ValidationResult.PREFIX_NOT_ALLOWED);
+    }
+    return payloadOnly ? payload : [payload, p];
+  }
   if (typeof src === 'string' && src.length > maxPrefixedBase58Length) {
     throw new ParameterValidationError(ValidationResult.INVALID_LENGTH);
   }
-  const buf = (() => {
-    try {
-      return bs58check.decode(src);
-    } catch (err: unknown) {
-      if (err instanceof Error) {
-        if (err.message.includes('checksum')) {
-          throw new ParameterValidationError(ValidationResult.INVALID_CHECKSUM);
-        } else {
-          throw new ParameterValidationError(ValidationResult.INVALID_ENCODING);
-        }
-      } else {
-        throw err;
-      }
-    }
-  })();
+  const buf = b58CheckDecode(src);
 
   let key: keyof typeof PrefixV2;
   for (key in PrefixV2) {
     const p = PrefixV2[key];
     const pre = prefixV2[p];
     if (
+      multipartChunkLength[p] === undefined &&
       buf.length === pre.length + payloadLength[p] &&
       buf.slice(0, pre.length).every((v, i) => v == pre[i])
     ) {
@@ -175,6 +267,9 @@ export function b58DecodePublicKey(value: string, fmt?: 'hex' | 'array'): Uint8A
     case PrefixV2.MLDSA44PublicKey:
       tag = 4;
       break;
+    case PrefixV2.FAESTPublicKey:
+      tag = 6;
+      break;
     default:
       throw new InvalidKeyError(ValidationResult.NO_PREFIX_MATCHED);
   }
@@ -217,6 +312,9 @@ export function b58DecodePublicKeyHash(value: string, fmt?: 'hex' | 'array'): Ui
     case PrefixV2.MLDSA44PublicKeyHash:
       tag = 4;
       break;
+    case PrefixV2.FAESTPublicKeyHash:
+      tag = 6;
+      break;
     default:
       throw new InvalidAddressError(value, ValidationResult.NO_PREFIX_MATCHED);
   }
@@ -227,6 +325,34 @@ export function b58DecodePublicKeyHash(value: string, fmt?: 'hex' | 'array'): Ui
   } else {
     return buf2hex(buf);
   }
+}
+
+/**
+ * The binary tag of a tzx account hash. The other account hashes are public key hashes, with the
+ * tags of public key hashes (0 to 4).
+ */
+export const ACCOUNT_HASH_TZX_TAG = 0xff;
+
+/**
+ * Decode a Base58 account hash (a user account: a public key hash, or a tzx account hash) and
+ * return its binary representation: a tag (that of the public key hash, or 0xff for tzx) and 20
+ * bytes. This is the binary form of the source of a manager operation.
+ * @param value Value to decode
+ * @param fmt optional format of the decoded return value, 'hex' or 'array'
+ * @returns string or Uint8Array of bytes
+ * @example b58DecodeAccountHash('tzx44o7wTD1hXAGLLjCzrNb3NJoYTP58Nomh') // return 'ff050e4eafb7773cf01d06a0c1c97007b217df9f4f'
+ */
+export function b58DecodeAccountHash(value: string, fmt?: 'hex'): string;
+export function b58DecodeAccountHash(value: string, fmt: 'array'): Uint8Array;
+export function b58DecodeAccountHash(value: string, fmt?: 'hex' | 'array'): Uint8Array | string {
+  const [data, pre] = b58DecodeAndCheckPrefix(value, accountHashPrefixes);
+  if (pre !== PrefixV2.TzxAccountHash) {
+    return fmt === 'array' ? b58DecodePublicKeyHash(value, 'array') : b58DecodePublicKeyHash(value);
+  }
+  const buf = new Uint8Array(21);
+  buf[0] = ACCOUNT_HASH_TZX_TAG;
+  buf.set(data, 1);
+  return fmt === 'array' ? buf : buf2hex(buf);
 }
 
 /**
@@ -303,6 +429,12 @@ export function b58DecodeAddress(value: string, fmt?: 'hex' | 'array'): Uint8Arr
       case PrefixV2.MLDSA44PublicKeyHash:
         tag = 4;
         break;
+      case PrefixV2.FAESTPublicKeyHash:
+        tag = 6;
+        break;
+      case PrefixV2.TzxAccountHash:
+        tag = ACCOUNT_HASH_TZX_TAG;
+        break;
       default:
         throw new InvalidAddressError(value, ValidationResult.NO_PREFIX_MATCHED);
     }
@@ -346,6 +478,9 @@ export function getPkhfromPk(publicKey: string): string {
     case PrefixV2.MLDSA44PublicKey:
       pkhPre = PrefixV2.MLDSA44PublicKeyHash;
       break;
+    case PrefixV2.FAESTPublicKey:
+      pkhPre = PrefixV2.FAESTPublicKeyHash;
+      break;
     default:
       throw new InvalidPublicKeyError(publicKey, ValidationResult.NO_PREFIX_MATCHED);
   }
@@ -365,7 +500,17 @@ export function b58Encode(value: string | Uint8Array, pre: PrefixV2): string {
   const n = new Uint8Array(p.length + data.length);
   n.set(p);
   n.set(data, p.length);
-  return bs58check.encode(n);
+  const chunkLength = multipartChunkLength[pre];
+  if (chunkLength === undefined) {
+    return bs58check.encode(n);
+  }
+  // Multipart Base58Check, as Octez: the prefix and the payload are cut in parts of the chunk
+  // length, each part is Base58Check encoded, and the parts are joined with '.'.
+  const parts: string[] = [];
+  for (let offset = 0; offset < n.length; offset += chunkLength) {
+    parts.push(bs58check.encode(n.slice(offset, offset + chunkLength)));
+  }
+  return parts.join(MULTIPART_SEPARATOR);
 }
 
 /**
@@ -398,6 +543,9 @@ export function encodeKey(value: string | Uint8Array): string {
       break;
     case 4:
       pre = PrefixV2.MLDSA44PublicKey;
+      break;
+    case 6:
+      pre = PrefixV2.FAESTPublicKey;
       break;
     default:
       throw new Error('invalid address format');
@@ -436,10 +584,28 @@ export function encodeKeyHash(value: string | Uint8Array): string {
     case 4:
       pre = PrefixV2.MLDSA44PublicKeyHash;
       break;
+    case 6:
+      pre = PrefixV2.FAESTPublicKeyHash;
+      break;
     default:
       throw new Error('invalid address format');
   }
   return b58Encode(buf.slice(1, 21), pre);
+}
+
+/**
+ * Parse a binary account hash (a public key hash, or a tzx account hash of tag 0xff) and return
+ * its Base58 representation
+ * @param value Account hash to parse
+ * @returns return prefixed account hash
+ * @example encodeAccountHash('ff050e4eafb7773cf01d06a0c1c97007b217df9f4f') // return 'tzx44o7wTD1hXAGLLjCzrNb3NJoYTP58Nomh'
+ */
+export function encodeAccountHash(value: string | Uint8Array): string {
+  const buf = typeof value === 'string' ? hex2buf(value) : value;
+  if (buf[0] === ACCOUNT_HASH_TZX_TAG) {
+    return b58Encode(buf.slice(1, 21), PrefixV2.TzxAccountHash);
+  }
+  return encodeKeyHash(buf);
 }
 
 /**
@@ -457,7 +623,7 @@ export function encodeAddress(value: string | Uint8Array): string {
 
   switch (buf[0]) {
     case 0: // implicit
-      return encodeKeyHash(buf.slice(1));
+      return encodeAccountHash(buf.slice(1));
     case 1: // contract hash
       return b58Encode(buf.slice(1, 21), PrefixV2.ContractHash);
     case 3: // smart rollup hash
