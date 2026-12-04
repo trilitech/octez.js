@@ -477,6 +477,38 @@ export interface OperationContentsUpdateCompanionKey {
   proof?: string;
 }
 
+/**
+ * Makes its source, a tzx account, a stateful account: it commits the keyring (the initial storage
+ * of the authenticator identified by `code_ref`) and the salt whose hash is the tzx address.
+ * Protocol Alpha onwards.
+ */
+export interface OperationContentsInitAccount {
+  kind: OpKind.INIT_ACCOUNT;
+  source: string;
+  fee: string;
+  counter: string;
+  gas_limit: string;
+  storage_limit: string;
+  code_ref: string;
+  initial_storage: MichelsonV1Expression;
+  salt: string;
+}
+
+/**
+ * Sets the rescue key of its source, a stateful account: an LMS public key (hex) and its proof of
+ * possession (hex), an LMS signature by its first one-time leaf. Protocol Alpha onwards.
+ */
+export interface OperationContentsSetRescueKey {
+  kind: OpKind.SET_RESCUE_KEY;
+  source: string;
+  fee: string;
+  counter: string;
+  gas_limit: string;
+  storage_limit: string;
+  public_key: string;
+  proof: string;
+}
+
 export interface OperationContentsDrainDelegate {
   kind: OpKind.DRAIN_DELEGATE;
   consensus_key: string;
@@ -680,7 +712,9 @@ export type OperationContents =
   | OperationContentsDoubleConsensusOperationEvidence
   | OperationContentsUpdateCompanionKey
   | OperationContentsPreattestationsAggregate
-  | OperationContentsAttestationsAggregate;
+  | OperationContentsAttestationsAggregate
+  | OperationContentsInitAccount
+  | OperationContentsSetRescueKey;
 
 export interface OperationContentsAndResultMetadataExtended1 {
   balance_updates?: OperationMetadataBalanceUpdates[];
@@ -782,6 +816,18 @@ export interface OperationContentsAndResultMetadataUpdateConsensusKey {
 export interface OperationContentsAndResultMetadataUpdateCompanionKey {
   balance_updates?: OperationMetadataBalanceUpdates[];
   operation_result: OperationResultUpdateConsensusKey;
+  internal_operation_results?: InternalOperationResult[];
+}
+
+export interface OperationContentsAndResultMetadataInitAccount {
+  balance_updates?: OperationMetadataBalanceUpdates[];
+  operation_result: OperationResultInitAccount;
+  internal_operation_results?: InternalOperationResult[];
+}
+
+export interface OperationContentsAndResultMetadataSetRescueKey {
+  balance_updates?: OperationMetadataBalanceUpdates[];
+  operation_result: OperationResultSetRescueKey;
   internal_operation_results?: InternalOperationResult[];
 }
 
@@ -1112,6 +1158,31 @@ export interface OperationContentsAndResultUpdateCompanionKey {
   proof?: string;
   metadata: OperationContentsAndResultMetadataUpdateCompanionKey;
 }
+export interface OperationContentsAndResultInitAccount {
+  kind: OpKind.INIT_ACCOUNT;
+  source: string;
+  fee: string;
+  counter: string;
+  gas_limit: string;
+  storage_limit: string;
+  code_ref: string;
+  initial_storage: MichelsonV1Expression;
+  salt: string;
+  metadata: OperationContentsAndResultMetadataInitAccount;
+}
+
+export interface OperationContentsAndResultSetRescueKey {
+  kind: OpKind.SET_RESCUE_KEY;
+  source: string;
+  fee: string;
+  counter: string;
+  gas_limit: string;
+  storage_limit: string;
+  public_key: string;
+  proof: string;
+  metadata: OperationContentsAndResultMetadataSetRescueKey;
+}
+
 export interface OperationContentsAndResultDrainDelegate {
   kind: OpKind.DRAIN_DELEGATE;
   consensus_key: string;
@@ -1309,7 +1380,9 @@ export type OperationContentsAndResult =
   | OperationContentsAndResultDoubleConsensusOperationEvidence
   | OperationContentsAndResultUpdateCompanionKey
   | OperationContentsAndResultPreattestationsAggregate
-  | OperationContentsAndResultAttestationsAggregate;
+  | OperationContentsAndResultAttestationsAggregate
+  | OperationContentsAndResultInitAccount
+  | OperationContentsAndResultSetRescueKey;
 
 export type OperationContentsAndResultWithFee =
   | OperationContentsAndResultTransaction
@@ -1325,7 +1398,9 @@ export type OperationContentsAndResultWithFee =
   | OperationContentsAndResultSmartRollupOriginate
   | OperationContentsAndResultSmartRollupExecuteOutboxMessage
   | OperationContentsAndResultDalPublishCommitment
-  | OperationContentsAndResultUpdateCompanionKey;
+  | OperationContentsAndResultUpdateCompanionKey
+  | OperationContentsAndResultInitAccount
+  | OperationContentsAndResultSetRescueKey;
 
 export enum OPERATION_METADATA {
   TOO_LARGE = 'too large',
@@ -1337,7 +1412,7 @@ export interface OperationEntry {
   hash: string;
   branch: string;
   contents: (OperationContents | OperationContentsAndResult)[];
-  signature?: string;
+  signature?: OperationSignature;
   metadata?: OPERATION_METADATA;
 }
 
@@ -1484,6 +1559,23 @@ export interface BlockHeaderResponse {
   signature: string;
 }
 
+/** The rescue key of a stateful account: an LMS public key, in hexadecimal. */
+export interface RescueKeyResponse {
+  public_key: string;
+}
+
+/** An entry of the keyring of a stateful account. */
+export interface AuthenticatorKey {
+  name: string;
+  public_key: string;
+}
+
+/** The authenticator hash of a stateful account (hex), or null for other accounts. */
+export type AuthenticatorHashResponse = string | null;
+
+/** The keyring of a stateful account, or null for other accounts. */
+export type AuthenticatorKeysResponse = AuthenticatorKey[] | null;
+
 export interface PackDataParams {
   data: MichelsonV1Expression;
   type: MichelsonV1Expression;
@@ -1564,11 +1656,27 @@ export type BondId = {
 
 export type OperationBalanceUpdates = OperationMetadataBalanceUpdates[];
 
+/**
+ * A named-key signature (`For_auth`) of a manager operation of a stateful account: the name of a
+ * key of its keyring, the signature by that key, and the authenticator hash of the account (hex;
+ * absent only in the Init_account batch which creates a tzx account). Protocol Alpha onwards.
+ */
+export interface NamedKeySignature {
+  authenticator_hash?: string;
+  key_name: string;
+  signature: string;
+}
+
+/**
+ * The signature of an operation: a Base58Check signature, or a named-key signature.
+ */
+export type OperationSignature = string | NamedKeySignature;
+
 export interface OperationObject {
   branch?: string;
   contents?: OperationContents[];
   protocol?: string;
-  signature?: string;
+  signature?: OperationSignature;
 }
 
 export type InternalOperationResultKindEnum =
@@ -1611,6 +1719,24 @@ export interface OperationResultUpdateConsensusKey {
   consumed_milligas?: string;
   errors?: TezosGenericOperationError[];
   kind?: boolean;
+}
+
+/** The result of an Init_account: the storage of the keyring is burned from the account. */
+export interface OperationResultInitAccount {
+  status: OperationResultStatusEnum;
+  balance_updates?: OperationBalanceUpdates;
+  consumed_milligas?: string;
+  storage_size?: string;
+  errors?: TezosGenericOperationError[];
+}
+
+/** The result of a Set_rescue_key: `storage_size` is the bytes allocated for the rescue key. */
+export interface OperationResultSetRescueKey {
+  status: OperationResultStatusEnum;
+  balance_updates?: OperationBalanceUpdates;
+  consumed_milligas?: string;
+  storage_size?: string;
+  errors?: TezosGenericOperationError[];
 }
 
 export interface OperationResultDelegation {
@@ -1757,7 +1883,9 @@ export type BatchOperationResult =
   | OperationResultTransferTicket
   | OperationResultSmartRollupAddMessages
   | OperationResultSmartRollupOriginate
-  | OperationResultUpdateConsensusKey;
+  | OperationResultUpdateConsensusKey
+  | OperationResultInitAccount
+  | OperationResultSetRescueKey;
 
 export type OperationResult =
   | OperationResultOrigination
@@ -1777,7 +1905,9 @@ export type OperationResult =
   | OperationResultSmartRollupRecoverBond
   | OperationResultSmartRollupTimeout
   | OperationResultSmartRollupExecuteOutboxMessage
-  | OperationResultDalPublishCommitment;
+  | OperationResultDalPublishCommitment
+  | OperationResultInitAccount
+  | OperationResultSetRescueKey;
 
 export interface AddressRegistryDiff {
   address: string;

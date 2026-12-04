@@ -36,6 +36,9 @@ import {
   EntrypointsResponse,
   ForgeOperationsParams,
   ManagerKeyResponse,
+  AuthenticatorHashResponse,
+  AuthenticatorKeysResponse,
+  RescueKeyResponse,
   OperationHash,
   PackDataParams,
   PreapplyParams,
@@ -562,6 +565,100 @@ export class RpcClientCache implements RpcClientInterface {
       this.put(key, response);
       return response;
     }
+  }
+
+  /**
+   * The authenticator hash of a stateful account, or null (cached)
+   */
+  async getAuthenticatorHash(
+    address: string,
+    { block }: { block: string } = defaultRPCOptions
+  ): Promise<AuthenticatorHashResponse> {
+    this.validateAddress(address);
+    const key = this.formatCacheKey(
+      this.rpcClient.getRpcUrl(),
+      RPCMethodName.GET_AUTHENTICATOR_HASH,
+      [block, address]
+    );
+    if (this.has(key)) {
+      return this.get(key);
+    } else {
+      const response = this.rpcClient.getAuthenticatorHash!(address, { block });
+      this.put(key, response);
+      return response;
+    }
+  }
+
+  /**
+   * The keyring of a stateful account, or null (cached)
+   */
+  async getAuthenticatorKeys(
+    address: string,
+    { block }: { block: string } = defaultRPCOptions
+  ): Promise<AuthenticatorKeysResponse> {
+    this.validateAddress(address);
+    const key = this.formatCacheKey(
+      this.rpcClient.getRpcUrl(),
+      RPCMethodName.GET_AUTHENTICATOR_KEYS,
+      [block, address]
+    );
+    if (this.has(key)) {
+      return this.get(key);
+    } else {
+      const response = this.rpcClient.getAuthenticatorKeys!(address, { block });
+      this.put(key, response);
+      return response;
+    }
+  }
+
+  /**
+   * The rescue key of a stateful account, or null (cached)
+   */
+  async getRescueKey(
+    address: string,
+    { block }: { block: string } = defaultRPCOptions
+  ): Promise<RescueKeyResponse | null> {
+    this.validateAddress(address);
+    const key = this.formatCacheKey(this.rpcClient.getRpcUrl(), RPCMethodName.GET_RESCUE_KEY, [
+      block,
+      address,
+    ]);
+    if (this.has(key)) {
+      return this.get(key);
+    } else {
+      const response = this.rpcClient.getRescueKey!(address, { block });
+      this.put(key, response);
+      return response;
+    }
+  }
+
+  /**
+   * The address of the upgrader contract (cached)
+   */
+  async getUpgraderContractHash({ block }: RPCOptions = defaultRPCOptions): Promise<string> {
+    const key = this.formatCacheKey(
+      this.rpcClient.getRpcUrl(),
+      RPCMethodName.GET_UPGRADER_CONTRACT_HASH,
+      [block]
+    );
+    if (this.has(key)) {
+      return this.get(key);
+    } else {
+      const response = this.rpcClient.getUpgraderContractHash!({ block });
+      this.put(key, response);
+      return response;
+    }
+  }
+
+  /**
+   * Whether a rescue key was ever provisioned (not cached: a wallet checks it just before signing a
+   * proof of possession)
+   */
+  async isRescueKeyProvisioned(
+    publicKey: string,
+    { block }: RPCOptions = defaultRPCOptions
+  ): Promise<boolean> {
+    return this.rpcClient.isRescueKeyProvisioned!(publicKey, { block });
   }
 
   /**
