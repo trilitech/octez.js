@@ -260,6 +260,9 @@ export type TezosIDType =
   | 'P256PublicKeyHash'
   | 'BLS12_381PublicKeyHash'
   | 'MLDSA44PublicKeyHash'
+  | 'FAESTPublicKeyHash'
+  | 'SLHDSAPublicKeyHash'
+  | 'TzxAccountHash'
   | 'ContractHash'
   | 'CryptoboxPublicKeyHash'
   | 'ED25519Seed'
@@ -273,6 +276,10 @@ export type TezosIDType =
   | 'P256PublicKey'
   | 'BLS12_381PublicKey'
   | 'MLDSA44PublicKey'
+  | 'FAESTPublicKey'
+  | 'SLHDSA1PublicKey'
+  | 'SLHDSA3PublicKey'
+  | 'SLHDSA5PublicKey'
   | 'SECP256K1Scalar'
   | 'SECP256K1Element'
   | 'ED25519SecretKey'
@@ -281,6 +288,13 @@ export type TezosIDType =
   | 'P256Signature'
   | 'BLS12_381Signature'
   | 'MLDSA44Signature'
+  | 'FAESTSignature'
+  | 'SLHDSA1sSignature'
+  | 'SLHDSA1fSignature'
+  | 'SLHDSA3sSignature'
+  | 'SLHDSA3fSignature'
+  | 'SLHDSA5sSignature'
+  | 'SLHDSA5fSignature'
   | 'GenericSignature'
   | 'ChainID'
   | 'RollupAddress'
@@ -301,6 +315,9 @@ export const tezosPrefix: Record<TezosIDType, TezosIDPrefix> = {
   P256PublicKeyHash: [20, [6, 161, 164]], // tz3(36)
   BLS12_381PublicKeyHash: [20, [6, 161, 166]], // tz4(36)
   MLDSA44PublicKeyHash: [20, [6, 161, 169]], // tz5(36)
+  FAESTPublicKeyHash: [20, [6, 161, 174]], // tz7(36)
+  SLHDSAPublicKeyHash: [20, [6, 161, 171]], // tz6(36)
+  TzxAccountHash: [20, [6, 162, 39]], // tzx(36)
   ContractHash: [20, [2, 90, 121]], // KT1(36)
   CryptoboxPublicKeyHash: [16, [153, 103]], // id(30)
   ED25519Seed: [32, [13, 15, 58, 7]], // edsk(54)
@@ -314,6 +331,11 @@ export const tezosPrefix: Record<TezosIDType, TezosIDPrefix> = {
   P256PublicKey: [33, [3, 178, 139, 127]], // p2pk(55)
   BLS12_381PublicKey: [48, [6, 149, 135, 204]], // BLpk(76)
   MLDSA44PublicKey: [1312, [13, 7, 237, 67]], // mdpk(1802)
+  FAESTPublicKey: [32, [13, 99, 98, 66]], // fapk(54)
+  // SLH-DSA keys: the tag of the parameter set, then the FIPS 205 key (one prefix per category)
+  SLHDSA1PublicKey: [33, [115, 141, 91, 52]], // SLpk1(56)
+  SLHDSA3PublicKey: [49, [212, 2, 85, 91]], // SLpk3(78)
+  SLHDSA5PublicKey: [65, [1, 132, 251, 185, 35]], // SLpk5(100)
   SECP256K1Scalar: [33, [38, 248, 136]], // SSp(53)
   SECP256K1Element: [33, [5, 92, 0]], // GSp(54)
   ED25519SecretKey: [64, [43, 246, 78, 7]], // edsk(98)
@@ -322,6 +344,14 @@ export const tezosPrefix: Record<TezosIDType, TezosIDPrefix> = {
   P256Signature: [64, [54, 240, 44, 52]], // p2sig(98)
   BLS12_381Signature: [96, [40, 171, 64, 207]], // BLsig(142)
   MLDSA44Signature: [2420, [1, 156, 45, 210, 3]], // mdsig(3316)
+  FAESTSignature: [5170, [4, 119, 137, 132, 228]], // fasig, multipart (see multipartChunkLength)
+  // SLH-DSA signatures carry no tag: one multipart prefix per length
+  SLHDSA1sSignature: [7856, [2, 239, 24, 75, 137, 109]], // SLsig1s
+  SLHDSA1fSignature: [17088, [2, 239, 24, 75, 137, 69]], // SLsig1f
+  SLHDSA3sSignature: [16224, [2, 239, 24, 75, 138, 241]], // SLsig3s
+  SLHDSA3fSignature: [35664, [2, 239, 24, 75, 138, 201]], // SLsig3f
+  SLHDSA5sSignature: [29792, [2, 239, 24, 75, 140, 117]], // SLsig5s
+  SLHDSA5fSignature: [49856, [2, 239, 24, 75, 140, 77]], // SLsig5f
   GenericSignature: [64, [4, 130, 43]], // sig(96)
   ChainID: [4, [87, 82, 0]],
   RollupAddress: [20, [1, 128, 120, 31]], // txr1(37)
@@ -331,13 +361,96 @@ export const tezosPrefix: Record<TezosIDType, TezosIDPrefix> = {
 
 const maxBase58Length = (bytes: number) => Math.ceil((bytes * Math.log(256)) / Math.log(58));
 
+/**
+ * The identifiers whose Base58Check encoding is cut in parts, as in Octez: the prefix and the
+ * payload are cut in chunks of this length, each chunk is Base58Check encoded, and the chunks are
+ * joined with '.'. A FAEST signature (5170 bytes) is too long to be decoded cheaply in one piece.
+ */
+const multipartChunkLength: Partial<Record<TezosIDType, number>> = {
+  FAESTSignature: 1024,
+  SLHDSA1sSignature: 1024,
+  SLHDSA1fSignature: 1024,
+  SLHDSA3sSignature: 1024,
+  SLHDSA3fSignature: 1024,
+  SLHDSA5sSignature: 1024,
+  SLHDSA5fSignature: 1024,
+};
+
+/**
+ * The types of SLH-DSA keys, by security category. The tag of a key (its first byte) is the index
+ * of its parameter set in FIPS 205, Table 2: tags 0 to 3 are of category 1, 4 to 7 of category 3
+ * and 8 to 11 of category 5.
+ */
+export const SLHDSA_KEY_TYPES = ['SLHDSA1PublicKey', 'SLHDSA3PublicKey', 'SLHDSA5PublicKey'] as const;
+
+/** The type of an SLH-DSA signature of a given length. */
+export const slhdsaSignatureTypes: Record<number, TezosIDType> = {
+  7856: 'SLHDSA1sSignature',
+  17088: 'SLHDSA1fSignature',
+  16224: 'SLHDSA3sSignature',
+  35664: 'SLHDSA3fSignature',
+  29792: 'SLHDSA5sSignature',
+  49856: 'SLHDSA5fSignature',
+};
+
+/** The type of an SLH-DSA key whose tagged bytes are `key`, if they are consistent. */
+export function slhdsaKeyType(key: ArrayLike<number>): TezosIDType | undefined {
+  if (key.length === 0 || key[0] > 11) return undefined;
+  const t = SLHDSA_KEY_TYPES[key[0] >> 2];
+  return key.length === tezosPrefix[t][0] ? t : undefined;
+}
+
+const MULTIPART_SEPARATOR = '.';
+
+function multipartChunkSizes(t: TezosIDType, chunkLength: number): number[] {
+  const [plen, p] = tezosPrefix[t];
+  const sizes: number[] = [];
+  for (let remaining = p.length + plen; remaining > 0; remaining -= chunkLength) {
+    sizes.push(Math.min(chunkLength, remaining));
+  }
+  return sizes;
+}
+
+function checkDecodeMultipart<T extends TezosIDType[]>(
+  id: string,
+  types: T
+): [T[number], number[]] | null {
+  const parts = id.split(MULTIPART_SEPARATOR);
+  for (const t of types) {
+    const chunkLength = multipartChunkLength[t];
+    if (chunkLength === undefined) continue;
+    const sizes = multipartChunkSizes(t, chunkLength);
+    if (parts.length !== sizes.length) continue;
+    const buf: number[] = [];
+    let ok = true;
+    for (let i = 0; i < parts.length && ok; i++) {
+      if (parts[i].length > maxBase58Length(sizes[i] + 4)) {
+        ok = false;
+        break;
+      }
+      const chunk = decodeBase58Check(parts[i]);
+      ok = chunk.length === sizes[i];
+      buf.push(...chunk);
+    }
+    const [, p] = tezosPrefix[t];
+    if (ok && p.every((v, i) => buf[i] === v)) {
+      return [t, buf.slice(p.length)];
+    }
+  }
+  return null;
+}
+
 export function checkDecodeTezosID<T extends TezosIDType[]>(
   id: string,
   ...types: T
 ): [T[number], number[]] | null {
+  if (id.includes(MULTIPART_SEPARATOR)) {
+    return checkDecodeMultipart(id, types);
+  }
   // Bound decoding work by the largest requested identifier, including its checksum.
   let maxLength = 0;
   for (const t of types) {
+    if (multipartChunkLength[t] !== undefined) continue;
     const [plen, p] = tezosPrefix[t];
     maxLength = Math.max(maxLength, maxBase58Length(p.length + plen + 4));
   }
@@ -347,13 +460,18 @@ export function checkDecodeTezosID<T extends TezosIDType[]>(
   const buf = decodeBase58Check(id);
   for (const t of types) {
     const [plen, p] = tezosPrefix[t];
-    if (buf.length === plen + p.length) {
+    if (multipartChunkLength[t] === undefined && buf.length === plen + p.length) {
       let i = 0;
       while (i < p.length && buf[i] === p[i]) {
         i++;
       }
       if (i === p.length) {
-        return [t, buf.slice(p.length)];
+        const payload = buf.slice(p.length);
+        // An SLH-DSA key whose tag is of another security category than its prefix is invalid.
+        if ((SLHDSA_KEY_TYPES as readonly string[]).includes(t) && slhdsaKeyType(payload) !== t) {
+          return null;
+        }
+        return [t, payload];
       }
     }
   }
@@ -365,7 +483,16 @@ export function encodeTezosID(id: TezosIDType, data: number[] | Uint8Array): str
   if (data.length !== plen) {
     throw new TezosIdEncodeError(`Incorrect data length for ${id}: ${data.length}`);
   }
-  return encodeBase58Check([...p, ...data]);
+  const raw = [...p, ...data];
+  const chunkLength = multipartChunkLength[id];
+  if (chunkLength === undefined) {
+    return encodeBase58Check(raw);
+  }
+  const parts: string[] = [];
+  for (let offset = 0; offset < raw.length; offset += chunkLength) {
+    parts.push(encodeBase58Check(raw.slice(offset, offset + chunkLength)));
+  }
+  return parts.join(MULTIPART_SEPARATOR);
 }
 
 // reassemble comb pair for transparent comparison etc. non-recursive!
