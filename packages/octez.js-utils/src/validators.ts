@@ -6,6 +6,7 @@ import {
   signaturePrefixes,
   publicKeyPrefixes,
   addressPrefixes,
+  accountHashPrefixes,
 } from './encoding';
 import { ParameterValidationError, ValidationResult } from '@tezos-x/octez.js-core';
 
@@ -128,6 +129,25 @@ export function validateContractAddress(value: string): ValidationResult {
  */
 export function validateKeyHash(value: string): ValidationResult {
   return validatePrefixedValue(value, publicKeyHashPrefixes);
+}
+
+/**
+ * Used to check if an account hash is valid: the address of a user account, i.e. a public key
+ * hash (tz1, tz2, tz3, tz4, tz5) or the address of a tza (stateful) account.
+ *
+ * @returns
+ * 0 = NO_PREFIX_MATCHED, 1 = INVALID_CHECKSUM, 2 = INVALID_LENGTH, 3 = VALID, 4 = PREFIX_NOT_ALLOWED, 5 = INVALID_ENCODING, 6 = OTHER,
+ *
+ * @example
+ * ```
+ * import { validateAccountHash } from '@tezos-x/octez.js-utils';
+ * const validation = validateAccountHash('tzaKpDx5MefxVr6vp3tLsAQGfppJYSfxUd3L')
+ * console.log(validation)
+ * // This example return 3 which correspond to VALID
+ * ```
+ */
+export function validateAccountHash(value: string): ValidationResult {
+  return validatePrefixedValue(value, accountHashPrefixes);
 }
 
 /**
