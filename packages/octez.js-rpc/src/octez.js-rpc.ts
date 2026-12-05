@@ -46,6 +46,9 @@ import {
   EntrypointsResponse,
   ForgeOperationsParams,
   ManagerKeyResponse,
+  AuthenticatorHashResponse,
+  AuthenticatorKeysResponse,
+  RescueKeyResponse,
   MichelsonV1ExpressionExtended,
   OperationHash,
   PackDataParams,
@@ -481,6 +484,95 @@ export class RpcClient implements RpcClientInterface {
       ),
       method: 'GET',
     });
+  }
+
+  /**
+   * @param address address of a user account
+   * @param options contains generic configuration for rpc calls to specified block (default to head)
+   * The authenticator hash of a stateful account, which its manager operations carry and sign in
+   * their named-key signatures; null if the account is not stateful (protocol Alpha onwards)
+   */
+  async getAuthenticatorHash(
+    address: string,
+    { block }: { block: string } = defaultRPCOptions
+  ): Promise<AuthenticatorHashResponse> {
+    this.validateAddress(address);
+    return this.httpBackend.createRequest<AuthenticatorHashResponse>({
+      url: this.createURL(
+        `/chains/${this.chain}/blocks/${block}/context/contracts/${address}/authenticator_hash`
+      ),
+      method: 'GET',
+    });
+  }
+
+  /**
+   * @param address address of a user account
+   * @param options contains generic configuration for rpc calls to specified block (default to head)
+   * The keyring of a stateful account: its named keys; null if the account is not stateful
+   * (protocol Alpha onwards)
+   */
+  async getAuthenticatorKeys(
+    address: string,
+    { block }: { block: string } = defaultRPCOptions
+  ): Promise<AuthenticatorKeysResponse> {
+    this.validateAddress(address);
+    return this.httpBackend.createRequest<AuthenticatorKeysResponse>({
+      url: this.createURL(
+        `/chains/${this.chain}/blocks/${block}/context/contracts/${address}/authenticator_keys`
+      ),
+      method: 'GET',
+    });
+  }
+
+  /**
+   * @param address address of a user account
+   * @param options contains generic configuration for rpc calls to specified block (default to head)
+   * The rescue key of a stateful account; null if the account has none (protocol Alpha onwards)
+   */
+  async getRescueKey(
+    address: string,
+    { block }: { block: string } = defaultRPCOptions
+  ): Promise<RescueKeyResponse | null> {
+    this.validateAddress(address);
+    return this.httpBackend.createRequest<RescueKeyResponse | null>({
+      url: this.createURL(
+        `/chains/${this.chain}/blocks/${block}/context/contracts/${address}/rescue_key`
+      ),
+      method: 'GET',
+    });
+  }
+
+  /**
+   * @param options contains generic configuration for rpc calls to specified block (default to head)
+   * The address of the upgrader, the native contract which a user account calls (entrypoint
+   * upgrade) to upgrade to a stateful account (protocol Alpha onwards)
+   */
+  async getUpgraderContractHash({ block }: RPCOptions = defaultRPCOptions): Promise<string> {
+    return this.httpBackend.createRequest<string>({
+      url: this.createURL(`/chains/${this.chain}/blocks/${block}/context/upgrader/contract_hash`),
+      method: 'GET',
+    });
+  }
+
+  /**
+   * @param publicKey an LMS public key of a rescue key, in hexadecimal
+   * @param options contains generic configuration for rpc calls to specified block (default to head)
+   * Whether a rescue key was ever provisioned, for any account: a rescue key signs a single proof
+   * of possession, so a wallet checks it before signing one (protocol Alpha onwards)
+   */
+  async isRescueKeyProvisioned(
+    publicKey: string,
+    { block }: RPCOptions = defaultRPCOptions
+  ): Promise<boolean> {
+    return this.httpBackend.createRequest<boolean>(
+      {
+        url: this.createURL(
+          `/chains/${this.chain}/blocks/${block}/context/rescue_keys/provisioned`
+        ),
+        method: 'POST',
+      },
+      publicKey
+    );
   }
 
   /**
