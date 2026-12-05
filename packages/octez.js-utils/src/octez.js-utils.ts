@@ -11,6 +11,8 @@ export * from './validators';
 export * from './alias';
 // Re-export version
 export { VERSION } from './version';
+// Re-export SLH-DSA parameter sets
+export * from './slhdsa';
 // Re-export constants
 export { PrefixV2, payloadLength } from './constants';
 // Re-export from verify-signature
