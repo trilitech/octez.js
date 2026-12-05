@@ -21,6 +21,7 @@ export * from './errors';
 export * from './michelson/codec';
 export * from './uint8array-consumer';
 export * from './interface';
+export * from './signature';
 export { VERSION } from './version';
 export { ProtocolsHash } from './protocols';
 
@@ -69,6 +70,9 @@ export class LocalForger implements Forger {
         } else if (content.kind === 'update_companion_key' && diff[0] === 'proof') {
           continue;
         } else if (content.kind === 'reveal' && diff[0] === 'proof') {
+          continue;
+        } else if (content.kind === 'init_account' && diff[0] === 'bls_proofs') {
+          // No BLS key in the keyring: the empty list.
           continue;
         } else {
           throw new InvalidOperationSchemaError(content, `missing properties "${diff.join(', ')}"`);
