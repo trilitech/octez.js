@@ -30,6 +30,9 @@ import {
   EntrypointsResponse,
   ForgeOperationsParams,
   ManagerKeyResponse,
+  AuthenticatorHashResponse,
+  AuthenticatorKeysResponse,
+  RescueKeyResponse,
   OperationHash,
   PackDataParams,
   PreapplyParams,
@@ -98,6 +101,14 @@ export interface RpcClientInterface {
   ): Promise<ScriptResponse>;
   getContract(address: string, options?: RPCOptions): Promise<ContractResponse>;
   getManagerKey(address: string, options?: RPCOptions): Promise<ManagerKeyResponse>;
+  // Stateful accounts (protocol Alpha onwards). Optional, so that other implementations of this
+  // interface keep compiling: octez.js treats an RPC client without them as a node without
+  // stateful accounts.
+  getAuthenticatorHash?(address: string, options?: RPCOptions): Promise<AuthenticatorHashResponse>;
+  getAuthenticatorKeys?(address: string, options?: RPCOptions): Promise<AuthenticatorKeysResponse>;
+  getRescueKey?(address: string, options?: RPCOptions): Promise<RescueKeyResponse | null>;
+  getUpgraderContractHash?(options?: RPCOptions): Promise<string>;
+  isRescueKeyProvisioned?(publicKey: string, options?: RPCOptions): Promise<boolean>;
   getDelegate(address: string, options?: RPCOptions): Promise<DelegateResponse>;
   getBigMapExpr(id: string, expr: string, options?: RPCOptions): Promise<BigMapResponse>;
   getBigMapValuesPage?(
@@ -206,6 +217,10 @@ export enum RPCMethodName {
   GET_ENTRYPOINTS = 'getEntrypoints',
   GET_LIVE_BLOCKS = 'getLiveBlocks',
   GET_MANAGER_KEY = 'getManagerKey',
+  GET_AUTHENTICATOR_HASH = 'getAuthenticatorHash',
+  GET_AUTHENTICATOR_KEYS = 'getAuthenticatorKeys',
+  GET_RESCUE_KEY = 'getRescueKey',
+  GET_UPGRADER_CONTRACT_HASH = 'getUpgraderContractHash',
   GET_NORMALIZED_SCRIPT = 'getNormalizedScript',
   GET_PROPOSALS = 'getProposals',
   GET_PROTOCOLS = 'getProtocols',
