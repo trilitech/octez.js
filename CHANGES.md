@@ -17,13 +17,61 @@ Releases up to v25.0.0 are described in the
 
 ### Breaking changes
 
+- **rpc**: the signature of an operation (`OperationObject.signature`, `OperationEntry.signature`)
+  is now `OperationSignature`: a Base58Check string, or a named-key signature
+  (`NamedKeySignature`) on the operations of stateful accounts. Code which reads it as a string
+  must handle the object.
+
 ### Features
+
+- **octez.js**, **local-forging**, **rpc**, **utils**, **michel-codec**, **michelson-encoder**,
+  **signer**: stateful accounts of protocol Alpha. Byte for byte as Octez:
+  - tza addresses (`tza...`, binary tag `0xff`) as user accounts and Michelson addresses, and
+    FAEST-128f keys, key hashes (`tz7`) and multipart signatures (`fasig...`), and SLH-DSA keys
+    of the twelve parameter sets (`SLpk1`, `SLpk3`, `SLpk5`: the tag of the parameter set, then
+    the key), key hashes (`tz6`) and signatures (`SLsig1s` to `SLsig5f`, by length); octez.js
+    decodes, encodes and hashes them but does not sign or verify with FAEST or SLH-DSA keys
+    (`SLHDSAPublicKey` in signer, `SLHDSA_PARAMETER_SETS` in utils);
+  - named-key signatures (`For_auth`): `forAuthSignedSuffix`, `forgeSignedOperation` and
+    `parseSignedOperation` in local-forging; octez.js signs every manager operation of a stateful
+    account with the key of its keyring which is the key of the signer, simulates it with a dummy
+    named-key signature (as octez-client) and prices its larger signature; it signs the ballot or
+    proposals of a stateful delegate plainly while its `default` key is the key of its address,
+    with a named-key signature otherwise, and the batch which creates a tza account plainly by its
+    `default` key, with a named-key signature without authenticator hash by another key
+    (`getOperationSigning`); `StatefulAccountSigner` signs for a tza account,
+    or for an account whose keys were rotated, optionally under a key name; a `keyName` on a
+    transfer, a contract call (`send`) or a batch (its operations or `send`) overrides it;
+  - the operations `init_account` (tag 116) and `set_rescue_key` (tag 117): types, forging,
+    `withInitAccount` and `withSetRescueKey` on batches;
+  - proofs of possession of the BLS keys of keyrings: `bls_proofs` of an `init_account` (one per
+    BLS key, in key order), and the entries `pair string key (option %bls_proof signature)` of
+    `%set_keys` and `%add_key`; a BLS key carries its proof in `NamedKey.blsProof`, and
+    `proveKeyringBlsKeys` (octez.js) has a signer sign the proofs of its own BLS keys (the batch
+    of an `init_account` does so for the key of its signer); `keyringBlsProofs` and
+    `isBlsPublicKey` in utils;
+  - keyrings, tza addresses, the upgrade of an account and rescue keys in utils:
+    `computeTzaAddress`, `computeAuthenticatorHash`, `keyringStorage`, `setKeysParameter`,
+    `addKeyParameter`, `removeKeyParameter`, `upgradeConsentStatement`, `packUpgradeConsent`,
+    `verifyUpgradeConsent`, `upgradeParameter` (the call to the upgrader at
+    `KT1UpgradeToStatefuLAccountNow2YZN5k`), `rescueKeyProofMessage` and `verifyRescueKeyProof`
+    (LMS, RFC 8554);
+  - the RPCs `getAuthenticatorHash`, `getAuthenticatorKeys`, `getRescueKey`,
+    `getUpgraderContractHash` and `isRescueKeyProvisioned` (optional in `RpcClientInterface`), and
+    the constants `stateful_account_required`, `stateful_account_required_for_delegates` and
+    `legacy_implicit_creation_disabled`.
+  - Not supported yet: generating an LMS rescue key and signing its proof of possession (octez.js
+    takes the public key and the proof, and verifies them), building the witness of the view
+    `%authenticate_manager`, and signing with FAEST or SLH-DSA keys.
 
 ### Fixes
 
 ### Dependencies
 
 ### Internal
+
+- Octez reference vectors of stateful accounts (`test-fixtures/stateful-accounts.ts`), generated
+  by `scripts/generate-stateful-account-fixtures.mjs` from an octez-client of protocol Alpha.
 
 ## v26.0.0 (2026-12-03)
 

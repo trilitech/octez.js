@@ -77,6 +77,7 @@ import {
 import { DEFAULT_FEE_PARAMS, Estimate, feeParamsFromMempoolFilter } from '../estimate';
 import { ForgeParams } from '@tezos-x/octez.js-local-forging';
 import { Provider } from '../provider';
+import { signOperation } from '../signer/named-key-signing';
 import BigNumberJs from 'bignumber.js';
 type BigNumber = InstanceType<typeof BigNumberJs>;
 const BigNumber = BigNumberJs;
@@ -235,7 +236,11 @@ export class PrepareProvider extends Provider implements PreparationProvider {
         const proof = isBls ? await this.revealProof() : undefined;
         const { fee, storageLimit, gasLimit } = await this.getRevealLimits(pkh);
         ops.unshift(
-          await createRevealOperation({ fee, storageLimit, gasLimit, proof }, publicKeyHash, publicKey)
+          await createRevealOperation(
+            { fee, storageLimit, gasLimit, proof },
+            publicKeyHash,
+            publicKey
+          )
         );
         return ops;
       }
@@ -407,6 +412,8 @@ export class PrepareProvider extends Provider implements PreparationProvider {
         case OpKind.REGISTER_GLOBAL_CONSTANT:
         case OpKind.UPDATE_CONSENSUS_KEY:
         case OpKind.UPDATE_COMPANION_KEY:
+        case OpKind.INIT_ACCOUNT:
+        case OpKind.SET_RESCUE_KEY:
         case OpKind.SMART_ROLLUP_ADD_MESSAGES:
         case OpKind.SMART_ROLLUP_ORIGINATE:
         case OpKind.SMART_ROLLUP_EXECUTE_OUTBOX_MESSAGE:
@@ -1649,9 +1656,13 @@ export class PrepareProvider extends Provider implements PreparationProvider {
     } = prepared;
     const forgeParams = this.toForge(prepared);
     const forged = await this.context.forger.forge(forgeParams);
-    const sig = await this.context.signer.sign(forged, new Uint8Array([3]));
+    const { signature } = await signOperation(
+      this.context,
+      forged,
+      contents as OperationContents[]
+    );
 
-    return [{ contents, branch, protocol, signature: sig.prefixSig }];
+    return [{ contents, branch, protocol, signature }];
   }
 
   /**
