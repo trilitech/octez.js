@@ -1,5 +1,10 @@
 import { HttpResponseError, STATUS_CODE } from '@tezos-x/octez.js-http-utils';
-import { BigMapKeyType, MichelsonMap, MichelsonMapKey, Schema } from '@tezos-x/octez.js-michelson-encoder';
+import {
+  BigMapKeyType,
+  MichelsonMap,
+  MichelsonMapKey,
+  Schema,
+} from '@tezos-x/octez.js-michelson-encoder';
 import {
   OpKind,
   OperationContentsBallot,
@@ -475,7 +480,7 @@ export class RpcContractProvider extends Provider implements ContractProvider, S
     const content = prepared.opOb.contents.find(
       (op) => op.kind === OpKind.TRANSACTION
     ) as OperationContentsTransaction;
-    const opBytes = await this.forge(prepared);
+    const opBytes = await this.forge({ ...prepared, keyName: params.keyName });
     const { hash, context, forgedBytes, opResponse } = await this.signAndInject(opBytes);
     return new TransactionOperation(hash, content, source, forgedBytes, opResponse, context);
   }

@@ -9,6 +9,8 @@ export interface SendParams {
     amount: number;
     source?: string;
     mutez?: boolean;
+    /** The key of the keyring of a stateful source which signs (see `TransferParams.keyName`). */
+    keyName?: string;
 }
 
 // Ensure that all parameter that are not in SendParams are defined

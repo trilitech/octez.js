@@ -1,8 +1,11 @@
 import {
+  OperationContents,
   OperationContentsAndResult,
   RPCSimulateOperationParam,
   RpcClientInterface,
 } from '@tezos-x/octez.js-rpc';
+import { signOperation } from './signer/named-key-signing';
+import { proveKeyringBlsKeys } from './signer/keyring-bls-proofs';
 import { HttpResponseError } from '@tezos-x/octez.js-http-utils';
 import { Context } from './context';
 import { ForgedBytes, ParamsWithKind, RPCOperation, isOpRequireReveal } from './operations/types';
@@ -24,6 +27,8 @@ import {
   createSmartRollupExecuteOutboxMessageOperation,
   createUpdateConsensusKeyOperation,
   createUpdateCompanionKeyOperation,
+  createInitAccountOperation,
+  createSetRescueKeyOperation,
 } from './contract/prepare';
 import { OpKind } from '@tezos-x/octez.js-rpc';
 import { InvalidOperationKindError } from '@tezos-x/octez.js-utils';
@@ -340,7 +345,11 @@ export abstract class Provider {
 
   constructor(protected context: Context) {}
 
-  protected async forge({ opOb: { branch, contents, protocol }, counter }: PreparedOperation) {
+  protected async forge({
+    opOb: { branch, contents, protocol },
+    counter,
+    keyName,
+  }: PreparedOperation) {
     const forgedBytes = await this.context.forger.forge({ branch, contents });
     return {
       opbytes: forgedBytes,
@@ -350,6 +359,7 @@ export abstract class Provider {
         protocol,
       },
       counter,
+      ...(keyName === undefined ? {} : { keyName }),
     };
   }
 
@@ -419,6 +429,15 @@ export abstract class Provider {
         });
       case OpKind.UPDATE_COMPANION_KEY:
         return createUpdateCompanionKeyOperation({
+          ...param,
+        });
+      case OpKind.INIT_ACCOUNT:
+        return createInitAccountOperation({
+          ...param,
+          keys: await proveKeyringBlsKeys(param.keys, this.signer),
+        });
+      case OpKind.SET_RESCUE_KEY:
+        return createSetRescueKeyOperation({
           ...param,
         });
       case OpKind.TRANSFER_TICKET:
@@ -497,6 +516,24 @@ export abstract class Provider {
     }
   }
 
+  /**
+   * The key name chosen by the caller for a batch: that of the operations which give one. A batch
+   * has a single signature, so they must agree.
+   */
+  protected batchKeyName(params: readonly { keyName?: string }[], keyName?: string) {
+    const names = new Set(
+      [keyName, ...params.map((param) => param.keyName)].filter(
+        (name): name is string => name !== undefined
+      )
+    );
+    if (names.size > 1) {
+      throw new InvalidOperationKindError(
+        `the operations of a batch are signed by a single key, but name several: ${[...names].join(', ')}`
+      );
+    }
+    return names.values().next().value as string | undefined;
+  }
+
   protected async isRevealOpNeeded(op: RPCOperation[] | ParamsWithKind[], pkh: string) {
     return !(await this.isAccountRevealRequired(pkh)) || !this.isRevealRequiredForOpType(op)
       ? false
@@ -508,6 +545,11 @@ export abstract class Provider {
   }
 
   protected isRevealRequiredForOpType(op: RPCOperation[] | ParamsWithKind[]) {
+    // A tzx account is created by its Init_account, the first operation of its batch: it has no
+    // key to reveal.
+    if (op.some((operation) => operation.kind === OpKind.INIT_ACCOUNT)) {
+      return false;
+    }
     let opRequireReveal = false;
     for (const operation of op) {
       if (isOpRequireReveal(operation)) {
@@ -571,14 +613,20 @@ export abstract class Provider {
   }
 
   private async signForgedBytes(forgedBytes: ForgedBytes): Promise<ForgedBytes> {
-    const signed = await this.signer.sign(forgedBytes.opbytes, new Uint8Array([3]));
+    // The manager operations of a stateful account carry a named-key signature.
+    const { sbytes, signature } = await signOperation(
+      this.context,
+      forgedBytes.opbytes,
+      (forgedBytes.opOb.contents ?? []) as OperationContents[],
+      forgedBytes.keyName
+    );
 
     return {
       ...forgedBytes,
-      opbytes: signed.sbytes,
+      opbytes: sbytes,
       opOb: {
         ...forgedBytes.opOb,
-        signature: signed.prefixSig,
+        signature,
       },
     };
   }

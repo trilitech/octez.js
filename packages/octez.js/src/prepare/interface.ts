@@ -176,6 +176,11 @@ export interface PreparedOperation {
     protocol: string;
   };
   counter: number;
+  /**
+   * The name of the key of the keyring of a stateful source which signs the operation, when the
+   * caller chose it (see `TransferParams.keyName`).
+   */
+  keyName?: string;
   simulation?: {
     /**
      * Indexes of operation contents whose gas limit was auto-assigned for simulation.

@@ -17,8 +17,11 @@ import {
   SmartRollupExecuteOutboxMessageParams,
   UpdateConsensusKeyParams,
   UpdateCompanionKeyParams,
+  InitAccountParams,
+  SetRescueKeyParams,
 } from '../operations/types';
 import { OpKind } from '@tezos-x/octez.js-rpc';
+import { isOpWithFee } from '../operations/types';
 import { ContractMethodObject } from '../contract/contract-methods/contract-method-object-param';
 import {
   b58DecodeAndCheckPrefix,
@@ -195,6 +198,34 @@ export class OperationBatch extends Provider {
 
   /**
    *
+   * Add an Init_account operation, which creates a tzx account (protocol Alpha onwards). It must be
+   * the first operation of the batch, which must also set the rescue key of the account
+   * (withSetRescueKey). The signer must hold a key of the keyring (by default, "default").
+   *
+   * @param params InitAccount operation parameter
+   */
+  withInitAccount(params: InitAccountParams) {
+    if (this.operations.length > 0) {
+      throw new ProhibitedActionError('An Init_account is the first operation of its batch');
+    }
+    this.operations.push({ kind: OpKind.INIT_ACCOUNT, ...params });
+    return this;
+  }
+
+  /**
+   *
+   * Add a Set_rescue_key operation to the batch: it sets the rescue key of a stateful account (a
+   * batch which creates a tzx account must set it). Protocol Alpha onwards.
+   *
+   * @param params SetRescueKey operation parameter
+   */
+  withSetRescueKey(params: SetRescueKeyParams) {
+    this.operations.push({ kind: OpKind.SET_RESCUE_KEY, ...params });
+    return this;
+  }
+
+  /**
+   *
    * Add a update companion key operation to the batch
    *
    * @param params UpdateCompanionKey operation parameter
@@ -278,6 +309,12 @@ export class OperationBatch extends Provider {
         case OpKind.UPDATE_COMPANION_KEY:
           this.withUpdateCompanionKey(param);
           break;
+        case OpKind.INIT_ACCOUNT:
+          this.withInitAccount(param);
+          break;
+        case OpKind.SET_RESCUE_KEY:
+          this.withSetRescueKey(param);
+          break;
         case OpKind.TRANSFER_TICKET:
           this.withTransferTicket(param);
           break;
@@ -304,17 +341,25 @@ export class OperationBatch extends Provider {
    *
    * @param params Optionally specify the source of the operation
    */
-  async send(params?: { source?: string }) {
+  async send(params?: { source?: string; keyName?: string }) {
     const publicKeyHash = await this.signer.publicKeyHash();
     const source = (params && params.source) || publicKeyHash;
-    const estimates = await this.estimator.batch(this.operations);
+    const keyName = this.batchKeyName(this.operations as { keyName?: string }[], params?.keyName);
+    const estimates = await this.estimator.batch(
+      keyName === undefined
+        ? this.operations
+        : // Only manager operations carry it; their contents are built field by field.
+          this.operations.map((op) =>
+            isOpWithFee(op) ? ({ ...op, keyName } as ParamsWithKind) : op
+          )
+    );
 
     if (estimates.length !== this.operations.length) {
       estimates.shift();
     }
     const preparedOp = await this.prepare.batch(this.operations, estimates);
 
-    const opBytes = await this.forge(preparedOp);
+    const opBytes = await this.forge({ ...preparedOp, keyName });
     const { hash, context, forgedBytes, opResponse } = await this.signAndInject(opBytes);
     return new BatchOperation(
       hash,
