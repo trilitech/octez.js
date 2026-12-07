@@ -16,7 +16,9 @@ import {
   InvalidPublicKeyError,
   InvalidSignatureError,
   ParameterValidationError,
+  UnsupportedActionError,
 } from '@tezos-x/octez.js-core';
+import { slhdsaParameterSetOfPublicKey } from './slhdsa';
 import { bls12_381 } from '@noble/curves/bls12-381.js';
 import { ml_dsa44 } from '@noble/post-quantum/ml-dsa.js';
 
@@ -101,6 +103,23 @@ export function verifySignature(
         return verifyEdSignature(sig, msg, pk);
       case PrefixV2.MLDSA44PublicKey:
         return verifyMLDSASignature(sig, msg, pk);
+      case PrefixV2.FAESTPublicKey:
+        // FAEST-128f keys and signatures are decoded and validated, but octez.js has no FAEST
+        // verifier: such signatures are checked by the node.
+        throw new UnsupportedActionError(
+          'Verifying FAEST-128f signatures is not supported: the node checks them'
+        );
+      case PrefixV2.SLHDSA1PublicKey:
+      case PrefixV2.SLHDSA3PublicKey:
+      case PrefixV2.SLHDSA5PublicKey:
+        // As for FAEST: octez.js has no SLH-DSA verifier. A signature whose length is not that of
+        // the parameter set of the key is invalid, as in Octez.
+        if (sig.length !== slhdsaParameterSetOfPublicKey(pk)?.signatureSize) {
+          return false;
+        }
+        throw new UnsupportedActionError(
+          'Verifying SLH-DSA signatures is not supported: the node checks them'
+        );
       default:
         return verifyBLSSignature(sig, msg, pk);
     }

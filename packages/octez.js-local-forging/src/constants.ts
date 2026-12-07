@@ -63,6 +63,14 @@ export enum CODEC {
   OP_SMART_ROLLUP_EXECUTE_OUTBOX_MESSAGE = 'smart_rollup_execute_outbox_message',
   OP_DAL_PUBLISH_COMMITMENT = 'dal_publish_commitment',
   SLOT_HEADER = 'slot_header',
+  ACCOUNT_HASH = 'account_hash',
+  SCRIPT_EXPR_HASH = 'script_expr_hash',
+  SALT = 'salt',
+  BLS_PROOFS = 'bls_proofs',
+  RESCUE_PUBLIC_KEY = 'rescue_public_key',
+  RESCUE_PROOF = 'rescue_proof',
+  OP_INIT_ACCOUNT = 'init_account',
+  OP_SET_RESCUE_KEY = 'set_rescue_key',
 }
 
 // See https://tezos.gitlab.io/shell/p2p_api.html#alpha-michelson-v1-primitives-enumeration-unsigned-8-bit-integer
@@ -256,6 +264,8 @@ export const kindMapping: { [key: number]: string } = {
   0x71: 'increase_paid_storage',
   0x72: 'update_consensus_key',
   0x73: 'update_companion_key',
+  0x74: 'init_account',
+  0x75: 'set_rescue_key',
   0x09: 'drain_delegate',
   0xc8: 'smart_rollup_originate',
   0xc9: 'smart_rollup_add_messages',

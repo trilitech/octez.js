@@ -15,9 +15,9 @@ import { DEFAULT_SMART_CONTRACT_METHOD_NAME } from '../constants';
  * Utility class to send smart contract operation
  * The format for the arguments is the object representation
  */
-export class ContractMethodObject<T extends ContractProvider | Wallet>
-  implements ContractMethodInterface
-{
+export class ContractMethodObject<
+  T extends ContractProvider | Wallet,
+> implements ContractMethodInterface {
   constructor(
     private provider: T,
     private address: string,
@@ -72,6 +72,7 @@ export class ContractMethodObject<T extends ContractProvider | Wallet>
     source,
     amount = 0,
     mutez = false,
+    keyName,
   }: Partial<SendParams> = {}): TransferParams {
     const fullTransferParams: ExplicitTransferParams = {
       to: this.address,
@@ -81,6 +82,7 @@ export class ContractMethodObject<T extends ContractProvider | Wallet>
       source,
       gasLimit,
       storageLimit,
+      keyName: keyName as string,
       parameter: {
         entrypoint: this.isMultipleEntrypoint ? this.name : DEFAULT_SMART_CONTRACT_METHOD_NAME,
         value: this.isAnonymous

@@ -7,6 +7,7 @@ import {
   RPCSimulateOperationParam,
   OperationContentsAndResultWithFee,
   OperationContents,
+  OpKind,
 } from '@tezos-x/octez.js-rpc';
 import type BigNumberJs from 'bignumber.js';
 type BigNumber = InstanceType<typeof BigNumberJs>;
@@ -53,6 +54,15 @@ import { BatchGasLimitExceededError, RevealEstimateError } from './errors';
 import { ContractMethodObject, ContractProvider } from '../contract';
 import { Provider } from '../provider';
 import { PrepareProvider } from '../prepare/prepare-provider';
+import {
+  effectiveKeyName,
+  getOperationSigning,
+  managerSource,
+  OperationSigning,
+  operationSignatureSize,
+  simulationSignature,
+  StatefulAccountSignerError,
+} from '../signer/named-key-signing';
 import { getRevealOperationSize } from '../constants';
 import { PreparedOperation } from '../prepare';
 import {
@@ -148,6 +158,13 @@ export class RPCEstimateProvider extends Provider implements EstimationProvider 
         'storage_size' in result && 'global_address' in result
           ? Number(result.storage_size) || 0
           : 0;
+      // init_account (the keyring of a tza account) and set_rescue_key (a rescue key): the
+      // storage they allocate is burned from the account
+      accumulatedStorage +=
+        (content.kind === OpKind.INIT_ACCOUNT || content.kind === OpKind.SET_RESCUE_KEY) &&
+        'storage_size' in result
+          ? Number(result.storage_size) || 0
+          : 0;
       // transfer_ticket, originate, contract_call
       accumulatedStorage +=
         'paid_storage_size_diff' in result ? Number(result.paid_storage_size_diff) || 0 : 0;
@@ -172,6 +189,47 @@ export class RPCEstimateProvider extends Provider implements EstimationProvider 
         baseFeeMutez: 0,
       };
     }
+  }
+
+  /**
+   * How `contents` will be signed (see {@link getOperationSigning}): by the key of the signer, or
+   * if it is not a key of the keyring of a stateful account, by its key named `default`.
+   */
+  private async operationSigning(
+    contents: readonly OperationContents[],
+    keyName?: string
+  ): Promise<OperationSigning> {
+    try {
+      return await getOperationSigning(
+        this.context,
+        contents,
+        keyName,
+        async () => (await this.getKeys()).publicKey
+      );
+    } catch (err: unknown) {
+      if (err instanceof StatefulAccountSignerError && keyName === undefined) {
+        return getOperationSigning(this.context, contents, keyName, undefined);
+      }
+      throw err;
+    }
+  }
+
+  /**
+   * The size of the signature of `contents` once forged, if they are signed for a stateful
+   * account (a named-key signature, or the plain signature of the batch which creates a tza
+   * account); undefined for the other accounts, whose signature size depends on their address.
+   */
+  private statefulSignatureSize(
+    contents: readonly OperationContents[],
+    signing: OperationSigning
+  ): number | undefined {
+    if (signing.form === 'named') {
+      return operationSignatureSize(signing.publicKey, signing);
+    }
+    const source = managerSource(contents);
+    return source?.startsWith(PrefixV2.TzaAccountHash) && signing.publicKey !== undefined
+      ? operationSignatureSize(signing.publicKey)
+      : undefined;
   }
 
   private hasOperationGasExhausted(errors: { id: string }[]) {
@@ -392,8 +450,18 @@ export class RPCEstimateProvider extends Provider implements EstimationProvider 
       opbytes: initialOpBytes,
       opOb: { branch, contents },
     } = forgedOperation;
+    // As octez-client, the operations of a stateful account are simulated with a dummy named-key
+    // signature carrying its authenticator hash and the name of the key which will sign: the
+    // protocol checks them as on any validation, and charges the check of a signature by that
+    // key. Their signature is larger than a plain one.
+    // The key name of the operation, or else that of a StatefulAccountSigner, as when signing.
+    const signing = await this.operationSigning(
+      contents ?? [],
+      effectiveKeyName(this.context, op.keyName)
+    );
+    const statefulSignatureSize = this.statefulSignatureSize(contents ?? [], signing);
     const operation: RPCSimulateOperationParam = {
-      operation: { branch, contents, signature: STUB_SIGNATURE },
+      operation: { branch, contents, signature: simulationSignature(signing, STUB_SIGNATURE) },
       chain_id: await this.context.readProvider.getChainId(),
     };
 
@@ -477,7 +545,9 @@ export class RPCEstimateProvider extends Provider implements EstimationProvider 
       content.source = content.source || '';
       const revealSize = getRevealOperationSize(content.source);
       let eachOpSize;
-      if (content.source.startsWith(PrefixV2.MLDSA44PublicKeyHash)) {
+      if (statefulSignatureSize !== undefined) {
+        eachOpSize = (opbytes.length / 2 + statefulSignatureSize) / numberOfOps;
+      } else if (content.source.startsWith(PrefixV2.MLDSA44PublicKeyHash)) {
         // Octez's operation envelope includes ff04 before the complete signature.
         eachOpSize = (opbytes.length / 2 + 2 + sigSize[PrefixV2.MLDSA44Signature]) / numberOfOps;
       } else if (content.source.startsWith(PrefixV2.BLS12_381PublicKeyHash)) {
@@ -552,7 +622,10 @@ export class RPCEstimateProvider extends Provider implements EstimationProvider 
       ...rest,
     });
     const protocolConstants = await this.context.readProvider.getProtocolConstants('head');
-    const estimateProperties = await this.calculateEstimates(preparedOperation, protocolConstants);
+    const estimateProperties = await this.calculateEstimates(
+      { ...preparedOperation, keyName: rest.keyName },
+      protocolConstants
+    );
 
     if (preparedOperation.opOb.contents[0].kind === 'reveal') {
       const revealSize = getRevealOperationSize(preparedOperation.opOb.contents[0].source);
@@ -763,7 +836,10 @@ export class RPCEstimateProvider extends Provider implements EstimationProvider 
    */
   async batch(params: ParamsWithKind[]) {
     const protocolConstants = await this.context.readProvider.getProtocolConstants('head');
-    const preparedOperations = await this.prepare.batch(params);
+    const preparedOperations = {
+      ...(await this.prepare.batch(params)),
+      keyName: this.batchKeyName(params as { keyName?: string }[]),
+    };
 
     const estimateProperties = await this.calculateEstimates(preparedOperations, protocolConstants);
 

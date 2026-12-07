@@ -507,7 +507,9 @@ function assertDataValidInternal(d: MichelsonData, t: MichelsonType, ctx: Contex
           'SECP256K1PublicKeyHash',
           'P256PublicKeyHash',
           'BLS12_381PublicKeyHash',
-          'MLDSA44PublicKeyHash'
+          'MLDSA44PublicKeyHash',
+          'FAESTPublicKeyHash',
+          'SLHDSAPublicKeyHash'
         ) !== null
       ) {
         return;
@@ -550,6 +552,9 @@ function assertDataValidInternal(d: MichelsonData, t: MichelsonType, ctx: Contex
             'P256PublicKeyHash',
             'BLS12_381PublicKeyHash',
             'MLDSA44PublicKeyHash',
+            'FAESTPublicKeyHash',
+            'SLHDSAPublicKeyHash',
+            'TzaAccountHash',
             'ContractHash',
             'RollupAddress',
             'SmartRollupAddress',
@@ -575,7 +580,10 @@ function assertDataValidInternal(d: MichelsonData, t: MichelsonType, ctx: Contex
             addrType === 'SECP256K1PublicKeyHash' ||
             addrType === 'P256PublicKeyHash' ||
             addrType === 'BLS12_381PublicKeyHash' ||
-            addrType === 'MLDSA44PublicKeyHash')
+            addrType === 'MLDSA44PublicKeyHash' ||
+            addrType === 'FAESTPublicKeyHash' ||
+            addrType === 'SLHDSAPublicKeyHash' ||
+            addrType === 'TzaAccountHash')
         ) {
           const paramArg = t.args[0];
           const paramPrim = 'prim' in paramArg ? paramArg.prim : 'pair';
@@ -612,7 +620,11 @@ function assertDataValidInternal(d: MichelsonData, t: MichelsonType, ctx: Contex
           'SECP256K1PublicKey',
           'P256PublicKey',
           'BLS12_381PublicKey',
-          'MLDSA44PublicKey'
+          'MLDSA44PublicKey',
+          'FAESTPublicKey',
+          'SLHDSA1PublicKey',
+          'SLHDSA3PublicKey',
+          'SLHDSA5PublicKey'
         ) !== null
       ) {
         return;
@@ -635,7 +647,8 @@ function assertDataValidInternal(d: MichelsonData, t: MichelsonType, ctx: Contex
     case 'signature': {
       const bytes = 'bytes' in d ? parseBytes(d.bytes) : null;
       if (
-        (bytes !== null && [64, 96, 2420].includes(bytes.length)) ||
+        (bytes !== null &&
+          [64, 96, 2420, 5170, 7856, 16224, 17088, 29792, 35664, 49856].includes(bytes.length)) ||
         ('string' in d &&
           checkDecodeTezosID(
             d.string,
@@ -644,6 +657,13 @@ function assertDataValidInternal(d: MichelsonData, t: MichelsonType, ctx: Contex
             'P256Signature',
             'BLS12_381Signature',
             'MLDSA44Signature',
+            'FAESTSignature',
+            'SLHDSA1sSignature',
+            'SLHDSA1fSignature',
+            'SLHDSA3sSignature',
+            'SLHDSA3fSignature',
+            'SLHDSA5sSignature',
+            'SLHDSA5fSignature',
             'GenericSignature'
           ) !== null)
       ) {

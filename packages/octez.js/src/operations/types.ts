@@ -7,7 +7,7 @@ import {
   BallotVote,
   PvmKind,
 } from '@tezos-x/octez.js-rpc';
-import type { GatewayTransferParams } from '@tezos-x/octez.js-utils';
+import type { GatewayTransferParams, NamedKey } from '@tezos-x/octez.js-utils';
 import { BlockIdentifier } from '../read-provider/interface';
 
 export { OpKind } from '@tezos-x/octez.js-rpc';
@@ -24,6 +24,8 @@ export type ParamsWithKind =
   | withKind<TransferTicketParams, OpKind.TRANSFER_TICKET>
   | withKind<UpdateConsensusKeyParams, OpKind.UPDATE_CONSENSUS_KEY>
   | withKind<UpdateCompanionKeyParams, OpKind.UPDATE_COMPANION_KEY>
+  | withKind<InitAccountParams, OpKind.INIT_ACCOUNT>
+  | withKind<SetRescueKeyParams, OpKind.SET_RESCUE_KEY>
   | withKind<SmartRollupAddMessagesParams, OpKind.SMART_ROLLUP_ADD_MESSAGES>
   | withKind<FailingNoopParams, OpKind.FAILING_NOOP>
   | withKind<SmartRollupOriginateParams, OpKind.SMART_ROLLUP_ORIGINATE>
@@ -65,6 +67,8 @@ export type RPCOpWithFee =
   | RPCTransferTicketOperation
   | RPCUpdateConsensusKeyOperation
   | RPCUpdateCompanionKeyOperation
+  | RPCInitAccountOperation
+  | RPCSetRescueKeyOperation
   | RPCSmartRollupAddMessagesOperation
   | RPCSmartRollupOriginateOperation
   | RPCSmartRollupOutboxMessageOperation;
@@ -79,6 +83,8 @@ export type RPCOpWithSource =
   | RPCTransferTicketOperation
   | RPCUpdateConsensusKeyOperation
   | RPCUpdateCompanionKeyOperation
+  | RPCInitAccountOperation
+  | RPCSetRescueKeyOperation
   | RPCSmartRollupAddMessagesOperation
   | RPCSmartRollupOriginateOperation
   | RPCSmartRollupOutboxMessageOperation
@@ -95,6 +101,8 @@ const feeConsumingOpKinds = [
   OpKind.TRANSFER_TICKET,
   OpKind.UPDATE_CONSENSUS_KEY,
   OpKind.UPDATE_COMPANION_KEY,
+  OpKind.INIT_ACCOUNT,
+  OpKind.SET_RESCUE_KEY,
   OpKind.SMART_ROLLUP_ADD_MESSAGES,
   OpKind.SMART_ROLLUP_ORIGINATE,
   OpKind.SMART_ROLLUP_EXECUTE_OUTBOX_MESSAGE,
@@ -140,6 +148,7 @@ export const isOpRequireReveal = <T extends { kind: OpKind }>(
       'transfer_ticket',
       'update_consensus_key',
       'update_companion_key',
+      'set_rescue_key',
       'smart_rollup_add_messages',
       'smart_rollup_originate',
       'smart_rollup_execute_outbox_message',
@@ -315,6 +324,8 @@ export interface ForgedBytes {
   opbytes: string;
   opOb: OperationObject;
   counter: number;
+  /** The key of the keyring of a stateful source which signs, when the caller chose it. */
+  keyName?: string;
 }
 
 /**
@@ -413,6 +424,13 @@ export interface TransferParams {
    * When `true`, `amount` is interpreted as mutez.
    */
   mutez?: boolean;
+  /**
+   * The name of the key of the keyring of the source, a stateful account (protocol Alpha onwards),
+   * which signs the operation. It overrides the choice of the signer (the key of the keyring which
+   * is the key of the signer, `default` first, or the key name of a `StatefulAccountSigner`). That
+   * key must be the key of the signer.
+   */
+  keyName?: string;
 }
 
 /**
@@ -852,6 +870,69 @@ export interface RPCUpdateCompanionKeyOperation {
   proof?: string;
 }
 
+/**
+ * Parameters of an Init_account (protocol Alpha onwards): it creates the tza account `source`,
+ * committed by its keyring and salt (see `computeTzaAddress`). It must be the first operation
+ * of its batch, which must also set the rescue key of the account (`SetRescueKeyParams`). The
+ * account pays its fees: fund its address first.
+ */
+export interface InitAccountParams {
+  /** The tza account. */
+  source: string;
+  fee?: number;
+  gasLimit?: number;
+  storageLimit?: number;
+  /**
+   * The keys of the keyring of the account, in order (one of them named "default"). A BLS key
+   * comes with its proof of possession (`blsProof`), or is the key of the signer, which then signs
+   * its proof (see `proveKeyringBlsKeys`).
+   */
+  keys: NamedKey[];
+  /** The salt of the address, at most 32 bytes in hexadecimal. */
+  salt: string;
+}
+
+export interface RPCInitAccountOperation {
+  kind: OpKind.INIT_ACCOUNT;
+  source: string;
+  fee: number;
+  gas_limit: number;
+  storage_limit: number;
+  authenticator_code_hash: string;
+  initial_storage: MichelsonV1Expression;
+  salt: string;
+  bls_proofs: string[];
+}
+
+/**
+ * Parameters of a Set_rescue_key (protocol Alpha onwards): it sets the rescue key of a stateful
+ * account. Its batch must be signed by a named key of the keyring of the account.
+ */
+export interface SetRescueKeyParams {
+  /** The stateful account. Defaults to the active signer pkh. */
+  source?: string;
+  fee?: number;
+  gasLimit?: number;
+  storageLimit?: number;
+  /** The LMS public key of the rescue key, in hexadecimal. */
+  publicKey: string;
+  /**
+   * Its proof of possession for the account: an LMS signature, by its first leaf, of
+   * `rescueKeyProofMessage` (see `verifyRescueKeyProof`), in hexadecimal.
+   */
+  proof: string;
+}
+
+export interface RPCSetRescueKeyOperation {
+  kind: OpKind.SET_RESCUE_KEY;
+  source: string;
+  fee: number;
+  gas_limit: number;
+  storage_limit: number;
+  public_key: string;
+  proof: string;
+}
+
 export interface SmartRollupAddMessagesParams {
   /**
    * Operation source. Defaults to the active signer pkh.
@@ -1012,6 +1093,8 @@ export type RPCOperation =
   | RPCProposalsOperation
   | RPCUpdateConsensusKeyOperation
   | RPCUpdateCompanionKeyOperation
+  | RPCInitAccountOperation
+  | RPCSetRescueKeyOperation
   | RPCSmartRollupAddMessagesOperation
   | RPCSmartRollupOriginateOperation
   | RPCSmartRollupOutboxMessageOperation

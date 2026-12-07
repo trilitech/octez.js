@@ -11,6 +11,8 @@ export * from './validators';
 export * from './alias';
 // Re-export version
 export { VERSION } from './version';
+// Re-export SLH-DSA parameter sets
+export * from './slhdsa';
 // Re-export constants
 export { PrefixV2, payloadLength } from './constants';
 // Re-export from verify-signature
@@ -23,6 +25,8 @@ export * from './operation-hash';
 export { format } from './format';
 // Re-export Tezos X cross-runtime helpers
 export * from './tezosx';
+// Re-export stateful accounts: keyrings, tza addresses, upgrades and rescue keys
+export * from './stateful-account';
 
 /** Descriptive alias of getPkhfromPk. Keeps the same supported keys and errors. */
 export { getPkhfromPk as getPublicKeyHashFromPublicKey } from './encoding';

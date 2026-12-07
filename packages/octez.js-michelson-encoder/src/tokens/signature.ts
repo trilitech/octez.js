@@ -10,6 +10,7 @@ import {
   b58Encode,
   compareArrays,
   PrefixV2,
+  slhdsaSignaturePrefixes,
   validateSignature,
   ValidationResult,
 } from '@tezos-x/octez.js-utils';
@@ -50,6 +51,13 @@ export class SignatureToken extends ComparableToken {
       }
       if (val.bytes.length === 4840) {
         return b58Encode(val.bytes, PrefixV2.MLDSA44Signature);
+      }
+      if (val.bytes.length === 10340) {
+        return b58Encode(val.bytes, PrefixV2.FAESTSignature);
+      }
+      const slhdsa = slhdsaSignaturePrefixes[val.bytes.length / 2];
+      if (slhdsa !== undefined) {
+        return b58Encode(val.bytes, slhdsa);
       }
     }
     return val.bytes;
