@@ -25,6 +25,7 @@ import { Context } from '../src/context';
 import { Protocols } from '../src/constants';
 import {
   getOperationSigning,
+  hasStatefulAccounts,
   operationSignatureSize,
   signOperation,
   simulationSignature,
@@ -85,6 +86,28 @@ function setup({
   );
   return { context, rpc, getHash, getKeys };
 }
+
+describe('protocols with stateful accounts', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  // Through the real read provider: only the RPC reply is mocked, as a node answers it.
+  it.each([
+    ['has them when its constants carry their flags', { stateful_account_required: false }, true],
+    ['has none otherwise', {}, false],
+  ])('a protocol %s', async (_, flags, expected) => {
+    const rpc = new RpcClient('http://unused.invalid');
+    const context = new Context(rpc, undefined, Protocols.ProtoALpha);
+    vi.spyOn(rpc, 'getConstants').mockResolvedValue({
+      hard_gas_limit_per_operation: new BigNumber(1040000),
+      hard_gas_limit_per_block: new BigNumber(1733333),
+      hard_storage_limit_per_operation: new BigNumber(60000),
+      cost_per_byte: new BigNumber(250),
+      smart_rollup_origination_size: 6314,
+      ...flags,
+    } as never);
+    expect(await hasStatefulAccounts(context)).toBe(expected);
+  });
+});
 
 describe('named-key signatures of stateful accounts', () => {
   afterEach(() => vi.restoreAllMocks());
