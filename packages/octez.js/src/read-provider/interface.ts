@@ -69,6 +69,9 @@ export interface TzReadProvider {
     hard_storage_limit_per_operation: BigNumber;
     cost_per_byte: BigNumber;
     smart_rollup_origination_size: number;
+    /** Present on protocols with stateful accounts (protocol Alpha onwards). */
+    stateful_account_required?: boolean;
+    stateful_account_required_for_delegates?: boolean;
   }>;
 
   /**

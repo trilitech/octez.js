@@ -70,6 +70,8 @@ export class RpcReadAdapter implements TzReadProvider {
     hard_storage_limit_per_operation: BigNumber;
     cost_per_byte: BigNumber;
     smart_rollup_origination_size: number;
+    stateful_account_required?: boolean;
+    stateful_account_required_for_delegates?: boolean;
   }> {
     const {
       time_between_blocks,
@@ -79,6 +81,8 @@ export class RpcReadAdapter implements TzReadProvider {
       hard_storage_limit_per_operation,
       cost_per_byte,
       smart_rollup_origination_size,
+      stateful_account_required,
+      stateful_account_required_for_delegates,
     } = await this.rpc.getConstants({ block: String(block) });
     return {
       time_between_blocks,
@@ -88,6 +92,12 @@ export class RpcReadAdapter implements TzReadProvider {
       hard_storage_limit_per_operation,
       cost_per_byte,
       smart_rollup_origination_size,
+      // The flags of stateful accounts (protocol Alpha onwards), by which `hasStatefulAccounts`
+      // knows the protocol has them; absent on other protocols.
+      ...(stateful_account_required === undefined ? {} : { stateful_account_required }),
+      ...(stateful_account_required_for_delegates === undefined
+        ? {}
+        : { stateful_account_required_for_delegates }),
     };
   }
 
