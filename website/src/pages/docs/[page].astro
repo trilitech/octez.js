@@ -1,0 +1,39 @@
+---
+import { getCollection } from 'astro:content';
+import { DEFAULT_VERSION } from '../../config/versions.mjs';
+
+// Stable, unversioned URLs (e.g. for READMEs): /docs/<page> follows DEFAULT_VERSION,
+// which the release workflow bumps. One page per doc of the default version.
+// Not an Astro `redirects` entry: those emit a meta refresh with a fixed target, which
+// drops the #fragment. Here a script appends location.hash; the meta refresh is the
+// no-JS fallback.
+export async function getStaticPaths() {
+  const prefix = `${DEFAULT_VERSION}/`;
+  const docs = await getCollection('docs');
+  return docs
+    .filter((doc) => doc.id.startsWith(prefix) && !doc.id.slice(prefix.length).includes('/'))
+    .map((doc) => ({ params: { page: doc.id.slice(prefix.length) } }));
+}
+
+const { page } = Astro.params;
+const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
+const target = `${base}docs/${DEFAULT_VERSION}/${page}`;
+const canonical = new URL(target, Astro.site).href;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Redirecting to {canonical}</title>
+    <meta name="robots" content="noindex" />
+    <link rel="canonical" href={canonical} />
+    <meta http-equiv="refresh" content={`0;url=${target}`} />
+    <script is:inline define:vars={{ target }}>
+      location.replace(target + location.search + location.hash);
+    </script>
+  </head>
+  <body>
+    <a href={target}>Redirecting from <code>{Astro.url.pathname}</code> to <code>{target}</code></a>
+  </body>
+</html>

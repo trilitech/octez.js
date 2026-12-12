@@ -7,10 +7,8 @@ import { remarkCallouts } from './src/utils/remark-callouts.mjs';
 import { remarkRelativeLinks } from './src/utils/remark-relative-links.mjs';
 import { nodePolyfills } from 'vite-plugin-node-polyfills';
 import { unified } from '@astrojs/markdown-remark';
-import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import tailwindcss from "@tailwindcss/vite";
-import { DEFAULT_VERSION } from './src/config/versions.mjs';
 
 import sitemap from '@astrojs/sitemap';
 
@@ -82,22 +80,11 @@ function clientOnly(plugins) {
 const basePath = process.env.BASE_PATH || '/';
 const normalizedBase = basePath.endsWith('/') ? basePath : `${basePath}/`;
 
-// One redirect per page of the default docs version: /docs/<page> -> /docs/<DEFAULT_VERSION>/<page>
-const docRedirects = Object.fromEntries(
-  fs.readdirSync(fileURLToPath(new URL(`./src/content/docs/${DEFAULT_VERSION}`, import.meta.url)))
-    .filter((file) => /\.mdx?$/.test(file))
-    .map((file) => file.replace(/\.mdx?$/, ''))
-    .map((page) => [`/docs/${page}`, `/docs/${DEFAULT_VERSION}/${page}`])
-);
-
 // https://astro.build/config
 export default defineConfig({
   site: process.env.SITE_URL || 'https://octez-js.tezos.com',
   base: normalizedBase,
   trailingSlash: 'never',
-  // Stable, unversioned URLs (e.g. for READMEs): /docs/<page> follows DEFAULT_VERSION,
-  // which the release workflow bumps.
-  redirects: docRedirects,
   integrations: [AutoImport({
     imports: [
       './src/components/SimpleCodeRunner.astro',
