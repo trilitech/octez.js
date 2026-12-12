@@ -74,10 +74,10 @@ function setup({
       sbytes: bytes + (bls ? 'ff03' + '00'.repeat(96) : '00'.repeat(64)),
     }),
   };
-  const context = new Context(rpc, signer, Protocols.PsUshuai9);
+  const context = new Context(rpc, signer, Protocols.PsUshuai);
   context.forger = localForger;
   vi.spyOn(context.readProvider, 'getBlockHash').mockResolvedValue(branch);
-  vi.spyOn(context.readProvider, 'getNextProtocol').mockResolvedValue(Protocols.PsUshuai9);
+  vi.spyOn(context.readProvider, 'getNextProtocol').mockResolvedValue(Protocols.PsUshuai);
   vi.spyOn(context.readProvider, 'getCounter').mockResolvedValue('10');
   vi.spyOn(context.readProvider, 'getChainId').mockResolvedValue('NetXY2oPPzkxUW1');
   vi.spyOn(context.readProvider, 'isAccountRevealed').mockResolvedValue(revealed);

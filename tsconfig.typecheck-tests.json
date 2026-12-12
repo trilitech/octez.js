@@ -40,6 +40,9 @@
     "packages/octez.js-michel-codec/test/micheline-parser.spec.ts",
     "packages/octez.js-michel-codec/test/michelson-types.spec.ts",
     "packages/octez.js-michel-codec/test/tz4-validation.spec.ts",
+    "packages/octez.js/test/estimate/tz5.spec.ts",
+    "packages/octez.js/test/contract/auto-reveal-fees.spec.ts",
+    "packages/octez.js/test/estimate/provider-counter-recovery.spec.ts",
     "test-fixtures/consumers/sapling-output-order.types.ts"
   ]
 }
