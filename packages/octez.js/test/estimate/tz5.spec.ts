@@ -39,10 +39,10 @@ function setup(revealed: boolean, bytePrice = 1000, gasPrice = 100) {
       sbytes: bytes + 'ff04' + tz5.packed.signature.slice(12),
     }),
   };
-  const context = new Context(rpc, signer, Protocols.PsUshuai9);
+  const context = new Context(rpc, signer, Protocols.PsUshuai);
   context.forger = localForger;
   vi.spyOn(context.readProvider, 'getBlockHash').mockResolvedValue(tz5.operations.transfer.branch);
-  vi.spyOn(context.readProvider, 'getNextProtocol').mockResolvedValue(Protocols.PsUshuai9);
+  vi.spyOn(context.readProvider, 'getNextProtocol').mockResolvedValue(Protocols.PsUshuai);
   vi.spyOn(context.readProvider, 'getCounter').mockResolvedValue('10');
   vi.spyOn(context.readProvider, 'getChainId').mockResolvedValue('NetXY2oPPzkxUW1');
   vi.spyOn(context.readProvider, 'isAccountRevealed').mockResolvedValue(revealed);

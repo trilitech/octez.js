@@ -465,7 +465,7 @@ describe('simulation counter recovery', () => {
       const contents = [transaction('157'), { ...transaction('158'), gas_limit: '1040000' }];
       const op = request(contents);
       const prepared: PreparedOperation = {
-        opOb: { branch, contents, protocol: Protocols.PsUshuai9 },
+        opOb: { branch, contents, protocol: Protocols.PsUshuai },
         counter: 156,
         simulation: { gasLimitPatchableIndexes: [1] },
       };
