@@ -453,7 +453,7 @@ export function simulationSignature(signing: OperationSigning, stub: string): Op
 const longSignatureSizes: Partial<Record<PrefixV2, number>> = {
   [PrefixV2.BLS12_381PublicKey]: payloadLength[PrefixV2.BLS12_381Signature],
   [PrefixV2.MLDSA44PublicKey]: payloadLength[PrefixV2.MLDSA44Signature],
-  [PrefixV2.FAESTPublicKey]: payloadLength[PrefixV2.FAESTSignature],
+  [PrefixV2.BLS48_581PublicKey]: payloadLength[PrefixV2.BLS48_581Signature],
 };
 
 // The size of the signatures of a key, if they are longer than 64 bytes.

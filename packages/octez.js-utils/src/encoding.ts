@@ -37,7 +37,7 @@ export const addressPrefixes = [
   PrefixV2.BLS12_381PublicKeyHash,
   PrefixV2.MLDSA44PublicKeyHash,
   PrefixV2.SLHDSAPublicKeyHash,
-  PrefixV2.FAESTPublicKeyHash,
+  PrefixV2.BLS48_581PublicKeyHash,
   PrefixV2.TzaAccountHash,
   PrefixV2.ContractHash,
   PrefixV2.SmartRollupHash,
@@ -53,7 +53,7 @@ export const publicKeyPrefixes = [
   PrefixV2.Ed25519PublicKey,
   PrefixV2.BLS12_381PublicKey,
   PrefixV2.MLDSA44PublicKey,
-  PrefixV2.FAESTPublicKey,
+  PrefixV2.BLS48_581PublicKey,
   PrefixV2.SLHDSAPublicKey,
 ];
 
@@ -67,14 +67,15 @@ export const publicKeyHashPrefixes = [
   PrefixV2.BLS12_381PublicKeyHash,
   PrefixV2.MLDSA44PublicKeyHash,
   PrefixV2.SLHDSAPublicKeyHash,
-  PrefixV2.FAESTPublicKeyHash,
+  PrefixV2.BLS48_581PublicKeyHash,
 ];
 
 /**
  * list of prefixes that can be used to decode an account hash: the source of a manager
  * operation, or the address of a user account (a public key hash, or a tza account hash).
- * As in Octez, the hashes of FAEST (tz7) and SLH-DSA (tz6) keys decode, although the protocol
- * refuses to credit such accounts: these keys only live in the keyrings of stateful accounts.
+ * As in Octez, the hashes of BLS48-581 (tz7) and SLH-DSA (tz6) keys decode, although Vienna
+ * refuses to credit such accounts (tz7 accounts wait for the `tz7_account_enable` constant): SLH-DSA
+ * keys only live in the keyrings of stateful accounts, BLS48-581 keys there and as consensus keys.
  */
 export const accountHashPrefixes = [...publicKeyHashPrefixes, PrefixV2.TzaAccountHash];
 
@@ -87,18 +88,16 @@ export const signaturePrefixes = [
   PrefixV2.Ed25519Signature,
   PrefixV2.BLS12_381Signature,
   PrefixV2.MLDSA44Signature,
-  PrefixV2.FAESTSignature,
+  PrefixV2.BLS48_581Signature,
   ...Object.values(slhdsaSignaturePrefixes),
   PrefixV2.GenericSignature,
 ];
 
 /**
- * The Base58Check encodings which are cut in several parts (see {@link b58Encode}): FAEST (5170
- * bytes) and SLH-DSA (7856 to 49856 bytes) signatures are too long to be decoded cheaply in one
- * piece.
+ * The Base58Check encodings which are cut in several parts (see {@link b58Encode}): SLH-DSA
+ * signatures (7856 bytes) are too long to be decoded cheaply in one piece.
  */
 const multipartChunkLength: Partial<Record<PrefixV2, number>> = {
-  [PrefixV2.FAESTSignature]: 1024,
   ...Object.fromEntries(Object.values(slhdsaSignaturePrefixes).map((p) => [p, 1024])),
 };
 
@@ -286,8 +285,8 @@ export function b58DecodePublicKey(value: string, fmt?: 'hex' | 'array'): Uint8A
     case PrefixV2.MLDSA44PublicKey:
       tag = 4;
       break;
-    case PrefixV2.FAESTPublicKey:
-      tag = 6;
+    case PrefixV2.BLS48_581PublicKey:
+      tag = 7;
       break;
     case PrefixV2.SLHDSAPublicKey:
       tag = 5;
@@ -334,8 +333,8 @@ export function b58DecodePublicKeyHash(value: string, fmt?: 'hex' | 'array'): Ui
     case PrefixV2.MLDSA44PublicKeyHash:
       tag = 4;
       break;
-    case PrefixV2.FAESTPublicKeyHash:
-      tag = 6;
+    case PrefixV2.BLS48_581PublicKeyHash:
+      tag = 7;
       break;
     case PrefixV2.SLHDSAPublicKeyHash:
       tag = 5;
@@ -454,8 +453,8 @@ export function b58DecodeAddress(value: string, fmt?: 'hex' | 'array'): Uint8Arr
       case PrefixV2.MLDSA44PublicKeyHash:
         tag = 4;
         break;
-      case PrefixV2.FAESTPublicKeyHash:
-        tag = 6;
+      case PrefixV2.BLS48_581PublicKeyHash:
+        tag = 7;
         break;
       case PrefixV2.SLHDSAPublicKeyHash:
         tag = 5;
@@ -506,8 +505,8 @@ export function getPkhfromPk(publicKey: string): string {
     case PrefixV2.MLDSA44PublicKey:
       pkhPre = PrefixV2.MLDSA44PublicKeyHash;
       break;
-    case PrefixV2.FAESTPublicKey:
-      pkhPre = PrefixV2.FAESTPublicKeyHash;
+    case PrefixV2.BLS48_581PublicKey:
+      pkhPre = PrefixV2.BLS48_581PublicKeyHash;
       break;
     case PrefixV2.SLHDSAPublicKey:
       pkhPre = PrefixV2.SLHDSAPublicKeyHash;
@@ -580,8 +579,8 @@ export function encodeKey(value: string | Uint8Array): string {
     case 4:
       pre = PrefixV2.MLDSA44PublicKey;
       break;
-    case 6:
-      pre = PrefixV2.FAESTPublicKey;
+    case 7:
+      pre = PrefixV2.BLS48_581PublicKey;
       break;
     case 5: {
       // An SLH-DSA-SHA2-128s key: the FIPS 205 key behind the tag.
@@ -627,8 +626,8 @@ export function encodeKeyHash(value: string | Uint8Array): string {
     case 4:
       pre = PrefixV2.MLDSA44PublicKeyHash;
       break;
-    case 6:
-      pre = PrefixV2.FAESTPublicKeyHash;
+    case 7:
+      pre = PrefixV2.BLS48_581PublicKeyHash;
       break;
     case 5:
       pre = PrefixV2.SLHDSAPublicKeyHash;

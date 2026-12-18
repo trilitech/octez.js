@@ -8,11 +8,8 @@ import {
 } from '../src/octez.js-local-forging';
 import { commonCases, tallinnCases } from '../../../integration-tests/data/allTestsCases';
 import { InvalidOperationSchemaError, UnsupportedOperationError } from '../src/errors';
-import {
-  InvalidBlockHashError,
-  InvalidOperationKindError,
-  ProhibitedActionError,
-} from '@tezos-x/octez.js-core';
+import { InvalidBlockHashError, InvalidOperationKindError } from '@tezos-x/octez.js-core';
+import { b58DecodeAndCheckPrefix } from '@tezos-x/octez.js-utils';
 import { schemaDecoder, SeedNonceRevelationSchema } from '../src/schema/operation';
 import { ProtoInferiorTo } from '../src/protocols';
 
@@ -31,7 +28,17 @@ describe('Forge and parse operations default protocol', () => {
         name.includes('with proof spsig(tz2)') ||
         name.includes('with proof p2sig(tz3)')
       ) {
-        expect(() => localForger.forge(operation)).toThrow(ProhibitedActionError);
+        // From Vienna every consensus and companion key carries a proof, whatever its scheme: a
+        // 64-byte proof forges as its raw bytes and parses back as a generic signature (the
+        // encoding does not tell Ed25519, secp256k1 and P-256 apart). Earlier protocols refuse it.
+        const result = await localForger.forge(operation);
+        const parsed = await localForger.parse(result);
+        const proofs = (c: { proof?: string }) =>
+          c.proof === undefined ? undefined : b58DecodeAndCheckPrefix(c.proof)[0];
+        expect(parsed.contents.map(proofs)).toEqual(operation.contents.map(proofs));
+        expect(
+          parsed.contents.every((c: { proof?: string }) => !c.proof || c.proof.startsWith('sig'))
+        ).toBe(true);
       } else {
         const result = await localForger.forge(operation);
         expect(await localForger.parse(result)).toEqual(expected || operation);

@@ -411,7 +411,6 @@ describe('named-key signatures of stateful accounts', () => {
           ? fixture.keys.second.publicKey
           : fixture.keys.bootstrap1.publicKey,
       second: fixture.keys.second.publicKey,
-      faest: fixture.keys.faest.publicKey,
       mldsa: fixture.keys.mldsa.publicKey,
       slhdsa: fixture.slhdsaKeys['sha2-128s'].publicKey,
       alt: fixture.keys.third.publicKey,

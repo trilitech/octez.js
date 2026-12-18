@@ -104,11 +104,11 @@ export function verifySignature(
         return verifyEdSignature(sig, msg, pk);
       case PrefixV2.MLDSA44PublicKey:
         return verifyMLDSASignature(sig, msg, pk);
-      case PrefixV2.FAESTPublicKey:
-        // FAEST-128f keys and signatures are decoded and validated, but octez.js has no FAEST
-        // verifier: such signatures are checked by the node.
+      case PrefixV2.BLS48_581PublicKey:
+        // BLS48-581 (tz7) keys and signatures are decoded, and octez.js signs with them, but it has
+        // no BLS48-581 pairing to verify them: the node checks them.
         throw new UnsupportedActionError(
-          'Verifying FAEST-128f signatures is not supported: the node checks them'
+          'Verifying BLS48-581 signatures is not supported: the node checks them'
         );
       case PrefixV2.SLHDSAPublicKey:
         return verifySLHDSASignature(sig, msg, pk);

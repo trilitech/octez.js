@@ -6,7 +6,7 @@
  * In binary, a signed operation is its branch, its contents, an optional element carrying the
  * part of the signature which is not in the last 64 bytes, then the last 64 bytes of the
  * signature:
- * - a plain signature longer than 64 bytes (BLS, ML-DSA-44, FAEST-128f, SLH-DSA) appends an
+ * - a plain signature longer than 64 bytes (BLS, ML-DSA-44, SLH-DSA, BLS48-581) appends an
  *   element of tag 0xff: the tag of its scheme (for SLH-DSA, one per signature length) and the
  *   first bytes of the signature;
  * - a named-key signature appends an element of tag 0xfe: its case byte (0x00, the only case, a
@@ -50,7 +50,7 @@ const prefixTags: [PrefixV2, number][] = [
   [PrefixV2.BLS12_381Signature, 3],
   [PrefixV2.MLDSA44Signature, 4],
   [PrefixV2.SLHDSASignature, 5],
-  [PrefixV2.FAESTSignature, 6],
+  [PrefixV2.BLS48_581Signature, 13],
 ];
 
 const managerKinds = new Set<string>([

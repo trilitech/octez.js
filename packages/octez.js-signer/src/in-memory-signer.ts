@@ -26,7 +26,7 @@ import {
 import { SigningKey, isPOP, PublicKey } from './key-interface';
 import { BLSKey, BLSPublicKey } from './bls-key';
 import { MLDSAKey, MLDSAPublicKey } from './mldsa-key';
-import { FAESTPublicKey } from './faest-key';
+import { BLS48Key, BLS48PublicKey } from './bls48-key';
 import { SLHDSAKey, SLHDSAPublicKey } from './slhdsa-key';
 import { sha512 } from '@noble/hashes/sha2.js';
 
@@ -43,7 +43,9 @@ type KeyPrefix =
   | PrefixV2.MLDSA44EncryptedSecretKey
   | PrefixV2.MLDSA44SecretKey
   | PrefixV2.SLHDSAEncryptedSecretKey
-  | PrefixV2.SLHDSASecretKey;
+  | PrefixV2.SLHDSASecretKey
+  | PrefixV2.BLS48_581EncryptedSecretKey
+  | PrefixV2.BLS48_581SecretKey;
 
 /**
  * A local implementation of the signer. Will represent a Tezos account and be able to produce signature in its behalf
@@ -100,6 +102,8 @@ export class InMemorySigner implements Signer {
       PrefixV2.MLDSA44SecretKey,
       PrefixV2.SLHDSAEncryptedSecretKey,
       PrefixV2.SLHDSASecretKey,
+      PrefixV2.BLS48_581EncryptedSecretKey,
+      PrefixV2.BLS48_581SecretKey,
     ];
     const pre = (() => {
       try {
@@ -118,7 +122,8 @@ export class InMemorySigner implements Signer {
       pre === PrefixV2.P256EncryptedSecretKey ||
       pre === PrefixV2.BLS12_381EncryptedSecretKey ||
       pre === PrefixV2.MLDSA44EncryptedSecretKey ||
-      pre === PrefixV2.SLHDSAEncryptedSecretKey;
+      pre === PrefixV2.SLHDSAEncryptedSecretKey ||
+      pre === PrefixV2.BLS48_581EncryptedSecretKey;
 
     let decrypt: ((k: Uint8Array) => Uint8Array) | undefined;
     if (encrypted) {
@@ -175,6 +180,11 @@ export class InMemorySigner implements Signer {
       case PrefixV2.SLHDSASecretKey:
         this.#key = new SLHDSAKey(key, decrypt);
         break;
+
+      case PrefixV2.BLS48_581EncryptedSecretKey:
+      case PrefixV2.BLS48_581SecretKey:
+        this.#key = new BLS48Key(key, decrypt);
+        break;
     }
   }
 
@@ -200,7 +210,9 @@ export class InMemorySigner implements Signer {
           ? 5
           : this.#key instanceof BLSKey
             ? 3
-            : undefined;
+            : this.#key instanceof BLS48Key
+              ? 13
+              : undefined;
     const signatureBytes =
       signatureTag === undefined
         ? rawSignature
@@ -217,7 +229,7 @@ export class InMemorySigner implements Signer {
     if (isPOP(this.#key)) {
       return this.#key.provePossession(overridePublicKey);
     } else {
-      throw new ProhibitedActionError('Only BLS keys can prove possession');
+      throw new ProhibitedActionError('Only BLS and BLS48-581 keys can prove possession');
     }
   }
 
@@ -254,7 +266,7 @@ export function publicKeyFromString(src: string): PublicKey {
     PrefixV2.P256PublicKey,
     PrefixV2.BLS12_381PublicKey,
     PrefixV2.MLDSA44PublicKey,
-    PrefixV2.FAESTPublicKey,
+    PrefixV2.BLS48_581PublicKey,
     ...slhdsaPublicKeyPrefixes,
   ]);
 
@@ -269,8 +281,8 @@ export function publicKeyFromString(src: string): PublicKey {
       return new BLSPublicKey(keyData);
     case PrefixV2.MLDSA44PublicKey:
       return new MLDSAPublicKey(keyData);
-    case PrefixV2.FAESTPublicKey:
-      return new FAESTPublicKey(keyData);
+    case PrefixV2.BLS48_581PublicKey:
+      return new BLS48PublicKey(keyData);
     default:
       return new SLHDSAPublicKey(keyData);
   }

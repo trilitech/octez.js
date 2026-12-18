@@ -509,7 +509,7 @@ function assertDataValidInternal(d: MichelsonData, t: MichelsonType, ctx: Contex
           'P256PublicKeyHash',
           'BLS12_381PublicKeyHash',
           'MLDSA44PublicKeyHash',
-          'FAESTPublicKeyHash',
+          'BLS48_581PublicKeyHash',
           'SLHDSAPublicKeyHash'
         ) !== null
       ) {
@@ -553,7 +553,7 @@ function assertDataValidInternal(d: MichelsonData, t: MichelsonType, ctx: Contex
             'P256PublicKeyHash',
             'BLS12_381PublicKeyHash',
             'MLDSA44PublicKeyHash',
-            'FAESTPublicKeyHash',
+            'BLS48_581PublicKeyHash',
             'SLHDSAPublicKeyHash',
             'TzaAccountHash',
             'ContractHash',
@@ -582,7 +582,7 @@ function assertDataValidInternal(d: MichelsonData, t: MichelsonType, ctx: Contex
             addrType === 'P256PublicKeyHash' ||
             addrType === 'BLS12_381PublicKeyHash' ||
             addrType === 'MLDSA44PublicKeyHash' ||
-            addrType === 'FAESTPublicKeyHash' ||
+            addrType === 'BLS48_581PublicKeyHash' ||
             addrType === 'SLHDSAPublicKeyHash' ||
             addrType === 'TzaAccountHash')
         ) {
@@ -622,7 +622,7 @@ function assertDataValidInternal(d: MichelsonData, t: MichelsonType, ctx: Contex
           'P256PublicKey',
           'BLS12_381PublicKey',
           'MLDSA44PublicKey',
-          'FAESTPublicKey',
+          'BLS48_581PublicKey',
           'SLHDSAPublicKey'
         ) !== null
       ) {
@@ -647,7 +647,7 @@ function assertDataValidInternal(d: MichelsonData, t: MichelsonType, ctx: Contex
       const bytes = 'bytes' in d ? parseBytes(d.bytes) : null;
       if (
         (bytes !== null &&
-          [64, 96, 2420, 5170, 7856, 16224, 17088, 29792, 35664, 49856].includes(bytes.length)) ||
+          [64, 96, 584, 2420, 7856, 16224, 17088, 29792, 35664, 49856].includes(bytes.length)) ||
         ('string' in d &&
           checkDecodeTezosID(
             d.string,
@@ -656,7 +656,7 @@ function assertDataValidInternal(d: MichelsonData, t: MichelsonType, ctx: Contex
             'P256Signature',
             'BLS12_381Signature',
             'MLDSA44Signature',
-            'FAESTSignature',
+            'BLS48_581Signature',
             'SLHDSASignature',
             'GenericSignature'
           ) !== null)

@@ -8,7 +8,8 @@ import {
 } from '../src/octez.js-michel-codec';
 
 // Octez packs the values (`octez-client hash data`) of the new kinds of keys, key hashes,
-// signatures and addresses of stateful accounts (SLH-DSA: protocol Vienna, from a Viennanet node).
+// signatures and addresses of stateful accounts (SLH-DSA and BLS48-581: protocol Vienna, from a
+// Viennanet node).
 const cases: { name: string; type: MichelsonType; value: string; packed: string }[] = [
   {
     name: 'address of a tza account',
@@ -16,17 +17,24 @@ const cases: { name: string; type: MichelsonType; value: string; packed: string 
     value: fixture.tzaAccount.address,
     packed: fixture.packed.tzaAddress,
   },
+  // BLS48-581 (tz7, protocol Vienna): the optimized forms a Viennanet node gives.
   {
-    name: 'FAEST key hash',
+    name: 'BLS48-581 key hash',
     type: { prim: 'key_hash' },
-    value: fixture.keys.faest.publicKeyHash,
-    packed: fixture.packed.faestKeyHash,
+    value: vienna.bls48.publicKeyHash,
+    packed: vienna.bls48.packedKeyHash,
   },
   {
-    name: 'FAEST key',
+    name: 'BLS48-581 key',
     type: { prim: 'key' },
-    value: fixture.keys.faest.publicKey,
-    packed: fixture.packed.faestKey,
+    value: vienna.bls48.publicKey,
+    packed: vienna.bls48.packedKey,
+  },
+  {
+    name: 'BLS48-581 signature',
+    type: { prim: 'signature' },
+    value: vienna.bls48.signature,
+    packed: vienna.bls48.packedSignature,
   },
   // SLH-DSA (protocol Vienna, SLH-DSA-SHA2-128s): packed by a Viennanet node.
   {

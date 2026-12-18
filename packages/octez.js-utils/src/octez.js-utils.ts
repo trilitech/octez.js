@@ -13,6 +13,8 @@ export * from './alias';
 export { VERSION } from './version';
 // Re-export SLH-DSA parameter sets
 export * from './slhdsa';
+
+export * from './bls48-581';
 // Re-export constants
 export { PrefixV2, payloadLength } from './constants';
 // Re-export from verify-signature

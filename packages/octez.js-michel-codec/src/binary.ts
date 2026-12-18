@@ -363,7 +363,7 @@ enum PublicKeyHashID {
   BLS12_381 = 3,
   MLDSA44 = 4,
   SLHDSA = 5,
-  FAEST = 6,
+  BLS48_581 = 7,
   // The tag of tza account hashes (stateful accounts), next to public key hashes, as in Octez.
   TZA = 255,
 }
@@ -374,7 +374,7 @@ type AddressType =
   | 'P256PublicKeyHash'
   | 'BLS12_381PublicKeyHash'
   | 'MLDSA44PublicKeyHash'
-  | 'FAESTPublicKeyHash'
+  | 'BLS48_581PublicKeyHash'
   | 'SLHDSAPublicKeyHash'
   | 'TzaAccountHash'
   | 'ContractHash'
@@ -409,8 +409,8 @@ function readPublicKeyHash(rd: Reader, allowTza = false): Address {
     case PublicKeyHashID.MLDSA44:
       type = 'MLDSA44PublicKeyHash';
       break;
-    case PublicKeyHashID.FAEST:
-      type = 'FAESTPublicKeyHash';
+    case PublicKeyHashID.BLS48_581:
+      type = 'BLS48_581PublicKeyHash';
       break;
     case PublicKeyHashID.SLHDSA:
       type = 'SLHDSAPublicKeyHash';
@@ -489,8 +489,8 @@ function writePublicKeyHash(a: Address, w: Writer): void {
     case 'MLDSA44PublicKeyHash':
       tag = PublicKeyHashID.MLDSA44;
       break;
-    case 'FAESTPublicKeyHash':
-      tag = PublicKeyHashID.FAEST;
+    case 'BLS48_581PublicKeyHash':
+      tag = PublicKeyHashID.BLS48_581;
       break;
     case 'SLHDSAPublicKeyHash':
       tag = PublicKeyHashID.SLHDSA;
@@ -545,7 +545,7 @@ enum PublicKeyID {
   BLS12_381 = 3,
   MLDSA44 = 4,
   SLHDSA = 5,
-  FAEST = 6,
+  BLS48_581 = 7,
 }
 
 export type PublicKeyType =
@@ -554,7 +554,7 @@ export type PublicKeyType =
   | 'P256PublicKey'
   | 'BLS12_381PublicKey'
   | 'MLDSA44PublicKey'
-  | 'FAESTPublicKey'
+  | 'BLS48_581PublicKey'
   | 'SLHDSAPublicKey';
 export interface PublicKey {
   type: PublicKeyType;
@@ -586,9 +586,10 @@ function readPublicKey(rd: Reader): PublicKey {
       type = 'MLDSA44PublicKey';
       ln = 1312;
       break;
-    case PublicKeyID.FAEST:
-      type = 'FAESTPublicKey';
-      ln = 32;
+    case PublicKeyID.BLS48_581:
+      // A BLS48-581 key (protocol Vienna's tz7): the compressed G1 point.
+      type = 'BLS48_581PublicKey';
+      ln = 73;
       break;
     case PublicKeyID.SLHDSA:
       // An SLH-DSA-SHA2-128s key (protocol Vienna): the FIPS 205 key.
@@ -619,8 +620,8 @@ function writePublicKey(pk: PublicKey, w: Writer): void {
     case 'MLDSA44PublicKey':
       tag = PublicKeyID.MLDSA44;
       break;
-    case 'FAESTPublicKey':
-      tag = PublicKeyID.FAEST;
+    case 'BLS48_581PublicKey':
+      tag = PublicKeyID.BLS48_581;
       break;
     case 'SLHDSAPublicKey':
       tag = PublicKeyID.SLHDSA;
@@ -1012,7 +1013,7 @@ const getWriteTransformFunc = (t: MichelsonType): WriteTransformFunc => {
             'P256Signature',
             'BLS12_381Signature',
             'MLDSA44Signature',
-            'FAESTSignature',
+            'BLS48_581Signature',
             'SLHDSASignature',
             'GenericSignature'
           );
@@ -1040,7 +1041,7 @@ const getWriteTransformFunc = (t: MichelsonType): WriteTransformFunc => {
             'P256PublicKeyHash',
             'BLS12_381PublicKeyHash',
             'MLDSA44PublicKeyHash',
-            'FAESTPublicKeyHash',
+            'BLS48_581PublicKeyHash',
             'SLHDSAPublicKeyHash'
           );
           if (pkh === null) {
@@ -1069,7 +1070,7 @@ const getWriteTransformFunc = (t: MichelsonType): WriteTransformFunc => {
             'P256PublicKey',
             'BLS12_381PublicKey',
             'MLDSA44PublicKey',
-            'FAESTPublicKey',
+            'BLS48_581PublicKey',
             'SLHDSAPublicKey'
           );
           if (key === null) {
@@ -1102,7 +1103,7 @@ const getWriteTransformFunc = (t: MichelsonType): WriteTransformFunc => {
             'P256PublicKeyHash',
             'BLS12_381PublicKeyHash',
             'MLDSA44PublicKeyHash',
-            'FAESTPublicKeyHash',
+            'BLS48_581PublicKeyHash',
             'SLHDSAPublicKeyHash',
             'TzaAccountHash',
             'ContractHash',
@@ -1388,8 +1389,8 @@ const getReadTransformFuncs = (t: MichelsonType): ReadTransformFuncs => {
           }
           const type =
             slhdsaSignatureTypes[bytes.length] ??
-            (bytes.length === 5170
-              ? 'FAESTSignature'
+            (bytes.length === 584
+              ? 'BLS48_581Signature'
               : bytes.length === 2420
                 ? 'MLDSA44Signature'
                 : bytes.length === 96

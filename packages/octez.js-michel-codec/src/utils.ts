@@ -260,7 +260,7 @@ export type TezosIDType =
   | 'P256PublicKeyHash'
   | 'BLS12_381PublicKeyHash'
   | 'MLDSA44PublicKeyHash'
-  | 'FAESTPublicKeyHash'
+  | 'BLS48_581PublicKeyHash'
   | 'SLHDSAPublicKeyHash'
   | 'TzaAccountHash'
   | 'ContractHash'
@@ -276,7 +276,7 @@ export type TezosIDType =
   | 'P256PublicKey'
   | 'BLS12_381PublicKey'
   | 'MLDSA44PublicKey'
-  | 'FAESTPublicKey'
+  | 'BLS48_581PublicKey'
   | 'SLHDSAPublicKey'
   | 'SECP256K1Scalar'
   | 'SECP256K1Element'
@@ -286,7 +286,7 @@ export type TezosIDType =
   | 'P256Signature'
   | 'BLS12_381Signature'
   | 'MLDSA44Signature'
-  | 'FAESTSignature'
+  | 'BLS48_581Signature'
   | 'SLHDSASignature'
   | 'GenericSignature'
   | 'ChainID'
@@ -308,7 +308,7 @@ export const tezosPrefix: Record<TezosIDType, TezosIDPrefix> = {
   P256PublicKeyHash: [20, [6, 161, 164]], // tz3(36)
   BLS12_381PublicKeyHash: [20, [6, 161, 166]], // tz4(36)
   MLDSA44PublicKeyHash: [20, [6, 161, 169]], // tz5(36)
-  FAESTPublicKeyHash: [20, [6, 161, 174]], // tz7(36)
+  BLS48_581PublicKeyHash: [20, [6, 161, 174]], // tz7(36)
   SLHDSAPublicKeyHash: [20, [6, 161, 171]], // tz6(36)
   TzaAccountHash: [20, [6, 161, 241]], // tza(36)
   ContractHash: [20, [2, 90, 121]], // KT1(36)
@@ -324,7 +324,7 @@ export const tezosPrefix: Record<TezosIDType, TezosIDPrefix> = {
   P256PublicKey: [33, [3, 178, 139, 127]], // p2pk(55)
   BLS12_381PublicKey: [48, [6, 149, 135, 204]], // BLpk(76)
   MLDSA44PublicKey: [1312, [13, 7, 237, 67]], // mdpk(1802)
-  FAESTPublicKey: [32, [13, 99, 98, 66]], // fapk(54)
+  BLS48_581PublicKey: [73, [3, 162, 16, 82]], // B8pk(110)
   // SLH-DSA keys: the tag of the parameter set, then the FIPS 205 key (one prefix per category)
   SLHDSAPublicKey: [32, [8, 203, 35, 64]], // SLpk(54)
   SECP256K1Scalar: [33, [38, 248, 136]], // SSp(53)
@@ -335,7 +335,7 @@ export const tezosPrefix: Record<TezosIDType, TezosIDPrefix> = {
   P256Signature: [64, [54, 240, 44, 52]], // p2sig(98)
   BLS12_381Signature: [96, [40, 171, 64, 207]], // BLsig(142)
   MLDSA44Signature: [2420, [1, 156, 45, 210, 3]], // mdsig(3316)
-  FAESTSignature: [5170, [4, 119, 137, 132, 228]], // fasig, multipart (see multipartChunkLength)
+  BLS48_581Signature: [584, [1, 129, 89, 184, 154]], // B8sig(809)
   // SLH-DSA signatures carry no tag: one multipart prefix per length
   SLHDSASignature: [7856, [2, 239, 24, 75, 137]], // SLsig (multipart)
   GenericSignature: [64, [4, 130, 43]], // sig(96)
@@ -350,10 +350,9 @@ const maxBase58Length = (bytes: number) => Math.ceil((bytes * Math.log(256)) / M
 /**
  * The identifiers whose Base58Check encoding is cut in parts, as in Octez: the prefix and the
  * payload are cut in chunks of this length, each chunk is Base58Check encoded, and the chunks are
- * joined with '.'. A FAEST signature (5170 bytes) is too long to be decoded cheaply in one piece.
+ * joined with '.'. An SLH-DSA signature (7856 bytes) is too long to be decoded cheaply in one piece.
  */
 const multipartChunkLength: Partial<Record<TezosIDType, number>> = {
-  FAESTSignature: 1024,
   SLHDSASignature: 1024,
 };
 

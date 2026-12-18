@@ -1,4 +1,4 @@
-// Reference vectors of protocol Vienna (stateful accounts, SLH-DSA), taken from a Viennanet node
+// Reference vectors of protocol Vienna (stateful accounts, SLH-DSA, BLS48-581), taken from a Viennanet node
 // and from the chain, never from octez.js itself: the node encodes, packs, hashes and checks the
 // values (normalize_data, pack_data, run_code), and the upgrade is a real operation of Viennanet.
 // Public test keys, never use for real funds.
@@ -111,6 +111,39 @@ const checked = await runCode(
 );
 if (checked.prim !== 'True') throw new Error('the node does not accept the SLH-DSA signature');
 
+// A BLS48-581 (tz7) key and a signature by it, from Octez's own reference vectors
+// (src/lib_bls48_581_signature/test/reference, MIT, Nomadic Labs: KeyGen of 32 bytes 00..1f, and
+// the proof-of-possession scheme's signature of "Tezos tz8"). Viennanet keeps tz7 keys out of
+// Michelson values (tz7_account_disabled: no HASH_KEY, PACK or CHECK_SIGNATURE), but its
+// normalize_data still reads and writes their binary and Base58Check forms.
+const BLS48 = {
+  secretKeyBytes:
+    '8c1681f408d7f7eec460874cbd5ccaaa123850763fa647cc836ea4c6bc264cfd5f12b79f7f304c4acbd46e4ba7a3a9ba0f5c7ea7996c6d388dffc4ab23a0b63609',
+  publicKeyBytes:
+    'abe36786ff8868d43912c31c4fc0102c352d0bd004aed52018e13855fadc6383d74e1f113a242b27585f47297f66edb34c1250df59b53cdfac9526be2e731b7dc0cc1674403b1eb18d',
+  message: '54657a6f7320747a38',
+  signatureBytes:
+    'a65e88c01c2ad2fba7a6f9b22e39c8e0cee84f9360516886bace1d878e63b621778d61e4ee74b8ef45d6871ee36ceef80bbaf40615a7ababdf24a11432e46772157a0315870a34acf110e9219f526c7d1d3ab9d1cd74c37a35fc772747c02c12815df5fb19cc044c71845c1738109660cc8baa1e0bb96fe752e5f10b20700a749f5efa87a514e13d235eb11cf4cd4788ae59106c1d84cb87160220414cc763a9de15e405d41837f0345c1c796f16cbd2d9e364da686ac85cf7a832e215529dc389bb9f1c20537d62513fe53ab827214a6752e4f84bcbb9fc449efc047d9f15ef6b20b1da653611106d83a2d6a8c9a96015d0087fb85414441472cdda1314d783d53155bd94ba57f56eec232eaad649d9cd8f794173651d2fc74c24222e688a2b8a8d3344040d3691c99a973d48d07291f9954d78db9244b066b741d0ca157a58aac924ab711de7eee18f4f0a17eb64ce0b48db1d1f9d12abba86ce0abe14e0c113a55e04a00d511751d80952d009b13c0ee11438623def418095a8ca577ac090bbd570b054dc077283c86fd22a1aea9f640a473988b4a99432ac2948f137ea4da20190be64d51060d01af46f5a57fc6ba56843aa506109a71da71585656db4ded72728328b56e3c7d74d20efa49d7efd4b8682407810e6a79797202b74d56caf53d89bed5a9e11acff0ece5348de7e3bcfa3404e53328ba7721a68fe261d050b433d1e0ba201f3fd1dd931bb204120292ca1725c9214c71926af530f66456c97e3a9aab293efc095a4b78280b9e3d5b5df077f61530bfa84052e97992b7d3b43f8cad6087255777d',
+};
+const bls48PublicKeyHashBytes = hex(
+  blake2b(Buffer.from(BLS48.publicKeyBytes, 'hex'), { dkLen: 20 })
+);
+const optimized = async (data, type) =>
+  (
+    await rpc(`${BLOCK}/helpers/scripts/normalize_data`, {
+      data,
+      type,
+      unparsing_mode: 'Optimized',
+    })
+  ).normalized;
+const b8pk = (await normalize({ bytes: '07' + BLS48.publicKeyBytes }, { prim: 'key' })).string;
+const tz7 = (await normalize({ bytes: '07' + bls48PublicKeyHashBytes }, { prim: 'key_hash' }))
+  .string;
+const b8sig = (await normalize({ bytes: BLS48.signatureBytes }, { prim: 'signature' })).string;
+// PACK of a bytes literal: 0x05 0x0a, the length on 4 bytes, the bytes (here the node's own
+// optimized forms, as PACK writes them).
+const packBytes = (b) => '050a' + (b.length / 2).toString(16).padStart(8, '0') + b;
+
 // The upgrade of Viennanet: its operation, its parameter, and the readable forms the node gives.
 const ops = await rpc(`${RPC}/chains/main/blocks/${UPGRADE.level}/operations/3`);
 const op = ops.find((o) => o.hash === UPGRADE.hash);
@@ -182,6 +215,32 @@ for (const [name, { hash, level }] of Object.entries(TZA)) {
   });
 }
 
+// The node's forging of consensus and companion key updates to the tz7 key by the upgraded account
+// (as a baker would), with a proof (Vienna requires one for every key: the signature above stands
+// in, as forging does not check it).
+const bls48Updates = {};
+for (const kind of ['update_consensus_key', 'update_companion_key']) {
+  const operation = {
+    branch: tza.init.branch,
+    contents: [
+      {
+        kind,
+        source: call.source,
+        fee: '1000',
+        counter: '1',
+        gas_limit: '1000',
+        storage_limit: '0',
+        pk: b8pk,
+        proof: b8sig,
+      },
+    ],
+  };
+  bls48Updates[kind] = {
+    operation,
+    forged: await rpc(`${BLOCK}/helpers/forge/operations`, operation),
+  };
+}
+
 const fixture = {
   provenance: { rpc: RPC, protocol, chainId, generator: 'scripts/generate-vienna-fixtures.mjs' },
   slhdsa: {
@@ -196,6 +255,19 @@ const fixture = {
     signature: slsig,
     signatureBytes: hex(signature),
     packedSignature: await pack({ string: slsig }, { prim: 'signature' }),
+  },
+  bls48: {
+    publicKey: b8pk,
+    publicKeyBytes: BLS48.publicKeyBytes,
+    publicKeyHash: tz7,
+    secretKeyBytes: BLS48.secretKeyBytes,
+    packedKey: packBytes((await optimized({ string: b8pk }, { prim: 'key' })).bytes),
+    packedKeyHash: packBytes((await optimized({ string: tz7 }, { prim: 'key_hash' })).bytes),
+    message: BLS48.message,
+    signature: b8sig,
+    signatureBytes: BLS48.signatureBytes,
+    packedSignature: packBytes((await optimized({ string: b8sig }, { prim: 'signature' })).bytes),
+    updates: bls48Updates,
   },
   upgrade: {
     operation: UPGRADE.hash,
