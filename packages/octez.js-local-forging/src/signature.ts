@@ -74,7 +74,6 @@ const managerKinds = new Set<string>([
   'smart_rollup_recover_bond',
   'dal_publish_commitment',
   'init_account',
-  'set_rescue_key',
 ]);
 
 // The operations of accounts which a named-key signature signs: manager operations (a batch) and

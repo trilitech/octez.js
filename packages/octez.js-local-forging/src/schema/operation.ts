@@ -208,19 +208,11 @@ export const InitAccountSchema = {
   gas_limit: CODEC.ZARITH,
   storage_limit: CODEC.ZARITH,
   authenticator_code_hash: CODEC.SCRIPT_EXPR_HASH,
-  initial_storage: CODEC.VALUE,
+  // Vienna: the keyring with the proof of possession of each key, `Pair name (Pair key proof)`
+  // with the key and the proof as bytes (Optimized form). The address commits to the keyring
+  // without its proofs.
+  initial_keyring: CODEC.VALUE,
   salt: CODEC.SALT,
-  bls_proofs: CODEC.BLS_PROOFS,
-};
-
-export const SetRescueKeySchema = {
-  source: CODEC.ACCOUNT_HASH,
-  fee: CODEC.ZARITH,
-  counter: CODEC.ZARITH,
-  gas_limit: CODEC.ZARITH,
-  storage_limit: CODEC.ZARITH,
-  public_key: CODEC.RESCUE_PUBLIC_KEY,
-  proof: CODEC.RESCUE_PROOF,
 };
 
 export const FailingNoopSchema = {

@@ -17,7 +17,10 @@ import {
   b58DecodeAndCheckPrefix,
   b58Encode,
   computeAuthenticatorHash,
-  encodeKey,
+  computeTzaAddress,
+  initialKeyring,
+  keyProofOfPossessionMessage,
+  keyringCodeHash,
   NamedKey,
   PrefixV2,
   verifySignature,
@@ -39,7 +42,6 @@ import { TezosToolkit } from '../src/octez';
 import { ContractMethodObject } from '../src/contract/contract-methods/contract-method-object-param';
 import { StatefulAccountSigner } from '../src/signer/stateful-account-signer';
 import { createInitAccountOperation } from '../src/contract/prepare';
-import { proveKeyringBlsKeys } from '../src/signer/keyring-bls-proofs';
 import { Signer } from '@tezos-x/octez.js-core';
 
 // The fixture was made on protocol Alpha, whose authenticator hashes are 20 bytes; Vienna's are
@@ -98,15 +100,6 @@ const sameSignature = (a: unknown, b: string | NamedKeySignature) => {
 };
 type Keyring = { name: string; public_key: string }[] | null;
 
-// The keyring an Init_account at the head of `op` commits to.
-const initKeyring = (op: Operation): NamedKey[] =>
-  (
-    (op.contents[0] as { initial_storage?: { args: { string?: string; bytes?: string }[] }[] })
-      .initial_storage ?? []
-  ).map(({ args: [name, key] }) => ({
-    name: name.string!,
-    publicKey: key.string ?? encodeKey(key.bytes!),
-  }));
 const unsigned = (op: Operation) => (op as { unsignedHex?: string }).unsignedHex!;
 
 function setup({
@@ -220,19 +213,6 @@ describe('named-key signatures of stateful accounts', () => {
       fixture.keys.second.secretKey,
       fixture.afterKeys,
     ],
-    // The batch which creates a tza account: plain by its default key, else without hash.
-    [
-      'the creation of a tza account by its default key',
-      fixture.operations.initAccount,
-      fixture.keys.second.secretKey,
-      { authenticatorHash: null, keyring: null },
-    ],
-    [
-      'the creation of a tza account by another key',
-      fixture.operations.initAccountNamed,
-      fixture.keys.third.secretKey,
-      { authenticatorHash: null, keyring: null },
-    ],
   ])('signs as octez-client, %s', async (_, op, secretKey, account) => {
     const { context } = setup({
       secretKey,
@@ -247,13 +227,11 @@ describe('named-key signatures of stateful accounts', () => {
       expect(sameSignature(result.signature, expected)).toBe(true);
       return;
     }
-    // A named-key signature: the same hash (that of the keyring, for a tza creation) and name, by
-    // the signer's key over the operation and Vienna's suffix, forged and parsed back.
+    // A named-key signature: the same hash and name, by the signer's key over the operation and
+    // Vienna's suffix, forged and parsed back.
     const named = result.signature as NamedKeySignature;
     expect(named.key_name).toBe(expected.key_name);
-    expect(named.authenticator_hash).toBe(
-      expected.authenticator_hash ?? computeAuthenticatorHash(initKeyring(op))
-    );
+    expect(named.authenticator_hash).toBe(expected.authenticator_hash);
     const publicKey = await new InMemorySigner(secretKey).publicKey();
     const suffix = forAuthSignedSuffix({
       chainId: fixture.chainId,
@@ -269,47 +247,37 @@ describe('named-key signatures of stateful accounts', () => {
     expect(sameSignature(parsed.signature, named)).toBe(true);
   });
 
-  it.each([
-    [
-      'an operation of a stateful account',
-      fixture.operations.setRescueKey,
-      'bootstrap1',
-      fixture.afterKeys,
-    ],
-    ['the creation of a tza account', fixture.operations.initAccount, 'second', null],
-    [
-      'the creation of a tza account by another key',
-      fixture.operations.initAccountNamed,
-      'third',
-      null,
-    ],
-  ] as const)(
-    'simulates %s with the dummy signature of octez-client',
-    async (_, op, signer, account) => {
-      const { context } = setup({
-        secretKey: fixture.keys[signer].secretKey,
-        hash: account?.authenticatorHash ?? null,
-        keyring: account?.keyring ?? null,
-      });
-      const contents = op.contents as OperationContents[];
-      const expected = fixture.simulation[
-        op === fixture.operations.setRescueKey
-          ? 'setRescueKey'
-          : op === fixture.operations.initAccount
-            ? 'initAccount'
-            : 'initAccountNamed'
-      ] as NamedKeySignature;
-      const signing = await getOperationSigning(context, contents, undefined, () =>
-        context.signer.publicKey()
-      );
-      // Vienna: the creation of a tza account by another key carries the hash of its keyring.
-      expect(simulationSignature(signing, expected.signature)).toEqual(
-        expected.authenticator_hash === undefined && op !== fixture.operations.initAccount
-          ? { ...expected, authenticator_hash: computeAuthenticatorHash(initKeyring(op)) }
-          : expected
-      );
-    }
-  );
+  // The creation of the tza account of Viennanet (vienna.tza): a named-key signature by `default`
+  // carrying the hash of the keyring its Init_account installs, simulated as octez-client does.
+  it('signs and simulates the creation of a tza account as Viennanet applied it', async () => {
+    const { init, keyring, authenticatorHash } = vienna.tza;
+    const { context } = setup({
+      secretKey: fixture.keys.second.secretKey,
+      hash: null,
+      keyring: null,
+    });
+    vi.spyOn(context.readProvider, 'getChainId').mockResolvedValue(vienna.provenance.chainId);
+    const contents = init.contents as unknown as OperationContents[];
+    const defaultKey = keyring.find(({ name }) => name === 'default')!.public_key;
+    const signing = await getOperationSigning(context, contents, undefined, async () => defaultKey);
+    const applied = init.signature as unknown as NamedKeySignature;
+    expect(signing).toMatchObject({
+      form: 'named',
+      keyName: applied.key_name,
+      authenticatorHash,
+      publicKey: defaultKey,
+    });
+    expect(applied.authenticator_hash).toBe(authenticatorHash);
+    expect(simulationSignature(signing, 'stub')).toEqual({
+      authenticator_hash: authenticatorHash,
+      key_name: 'default',
+      signature: 'stub',
+    });
+    // A key outside the keyring cannot sign it.
+    await expect(
+      getOperationSigning(context, contents, undefined, async () => fixture.keys.second.publicKey)
+    ).rejects.toThrow(StatefulAccountSignerError);
+  });
 
   it('does not ask the signer for its key to sign the operations of other accounts', async () => {
     const { context, getKeys } = setup({
@@ -607,9 +575,7 @@ describe('tza accounts and rescue keys through batches', () => {
           operation_result: {
             status: 'applied',
             consumed_milligas: '1500000',
-            ...(content.kind === OpKind.INIT_ACCOUNT || content.kind === OpKind.SET_RESCUE_KEY
-              ? { storage_size: '61' }
-              : {}),
+            ...(content.kind === OpKind.INIT_ACCOUNT ? { storage_size: '61' } : {}),
           },
         },
       })) as OperationContentsAndResult[];
@@ -627,60 +593,80 @@ describe('tza accounts and rescue keys through batches', () => {
     return { Tezos, preapply, inject, getCounter };
   }
 
-  const [init, setRescueKey] = fixture.operations.initAccount.contents as unknown as [
-    { authenticator_code_hash: string; initial_storage: unknown; salt: string },
-    { public_key: string; proof: string },
+  // A tza account of an Ed25519 `default` and the SLH-DSA key of the Vienna fixture as
+  // `rescue_key`, each with its proof for the address on the chain (protocol Vienna).
+  const salt = '0102';
+  const rescueSigner = () =>
+    new InMemorySigner(
+      b58Encode(Buffer.from(vienna.slhdsa.secretKeyBytes, 'hex'), PrefixV2.SLHDSASecretKey)
+    );
+  const bareKeys = [
+    { name: 'default', publicKey: fixture.keys.second.publicKey },
+    { name: 'rescue_key', publicKey: vienna.slhdsa.publicKey },
   ];
-  const tza = fixture.tzaAccount.address;
-  const keys = [{ name: 'default', publicKey: fixture.keys.second.publicKey }];
+  const tza = computeTzaAddress(bareKeys, salt);
+  let keys: NamedKey[];
+  beforeAll(async () => {
+    const proofOf = async (signer: Signer, publicKey: string) =>
+      (
+        await signer.sign(
+          keyProofOfPossessionMessage({ chainId: fixture.chainId, account: tza, publicKey })
+        )
+      ).prefixSig;
+    keys = [
+      {
+        ...bareKeys[0],
+        proof: await proofOf(
+          new InMemorySigner(fixture.keys.second.secretKey),
+          bareKeys[0].publicKey
+        ),
+      },
+      { ...bareKeys[1], proof: await proofOf(rescueSigner(), bareKeys[1].publicKey) },
+    ];
+  });
 
-  it('creates a tza account: Init_account then Set_rescue_key, without reveal', async () => {
+  it('creates a tza account: its Init_account alone, signed by name, without reveal', async () => {
     const signer = new StatefulAccountSigner(
       tza,
       new InMemorySigner(fixture.keys.second.secretKey)
     );
     const { Tezos, preapply, inject, getCounter } = toolkit(signer, { initialized: false });
-    await Tezos.contract
-      .batch()
-      .withInitAccount({ source: tza, keys, salt: fixture.tzaAccount.salt })
-      .withSetRescueKey({
-        source: tza,
-        publicKey: setRescueKey.public_key,
-        proof: setRescueKey.proof,
-      })
-      .send();
+    await Tezos.contract.batch().withInitAccount({ source: tza, keys, salt }).send();
     // The counter is that of the account, not of the key which signs.
     expect(getCounter).toHaveBeenCalledWith(tza, 'head');
     const [[[sent]]] = preapply.mock.calls;
-    expect(sent.contents?.map((c) => c.kind)).toEqual([OpKind.INIT_ACCOUNT, OpKind.SET_RESCUE_KEY]);
-    const { authenticator_code_hash, initial_storage, salt } = init;
-    const { public_key, proof } = setRescueKey;
+    expect(sent.contents?.map((c) => c.kind)).toEqual([OpKind.INIT_ACCOUNT]);
     expect(sent.contents?.[0]).toMatchObject({
       source: tza,
-      authenticator_code_hash,
-      initial_storage,
+      authenticator_code_hash: keyringCodeHash(),
+      initial_keyring: initialKeyring(keys),
       salt,
-      // No BLS key: the node needs the empty list.
-      bls_proofs: [],
       counter: '6',
     });
-    expect(sent.contents?.[1]).toMatchObject({ source: tza, public_key, proof, counter: '7' });
-    // The storage of the keyring and of the rescue key is burned: the estimate covers it.
+    expect(sent.contents?.[0]).not.toHaveProperty('bls_proofs');
+    // The storage of the keyring is burned: the estimate covers it.
     expect(Number((sent.contents?.[0] as { storage_limit: string }).storage_limit)).toBeGreaterThan(
       0
     );
-    // The account is not stateful yet: as octez-client, a plain signature by its default key.
-    expect(typeof sent.signature).toBe('string');
+    // A named-key signature by `default`, carrying the hash of the keyring it installs.
     const injected = parseSignedOperation(inject.mock.calls[0][0]);
+    const named = injected.signature as NamedKeySignature;
+    const authenticatorHash = computeAuthenticatorHash(bareKeys);
+    expect(named).toMatchObject({ key_name: 'default', authenticator_hash: authenticatorHash });
     const forged = await localForger.forge({
       branch: injected.branch,
       contents: injected.contents,
     });
+    const suffix = forAuthSignedSuffix({
+      chainId: fixture.chainId,
+      authenticatorHash,
+      keyName: 'default',
+    });
     expect(
       verifySignature(
-        forged,
+        forged + suffix,
         fixture.keys.second.publicKey,
-        injected.signature as string,
+        named.signature,
         new Uint8Array([3])
       )
     ).toBe(true);
@@ -688,89 +674,31 @@ describe('tza accounts and rescue keys through batches', () => {
 
   it('signs the operations of an initialized tza account with a named-key signature', async () => {
     const signer = new StatefulAccountSigner(
-      tza,
+      fixture.tzaAccount.address,
       new InMemorySigner(fixture.keys.second.secretKey)
     );
     const { Tezos, inject } = toolkit(signer, { initialized: true });
     await Tezos.contract.transfer({ to: fixture.keys.bootstrap1.publicKeyHash, amount: 1 });
     const injected = parseSignedOperation(inject.mock.calls[0][0]);
-    expect(injected.contents[0]).toMatchObject({ kind: OpKind.TRANSACTION, source: tza });
+    expect(injected.contents[0]).toMatchObject({
+      kind: OpKind.TRANSACTION,
+      source: fixture.tzaAccount.address,
+    });
     expect(injected.signature).toMatchObject({
       key_name: 'default',
       authenticator_hash: fixture.tzaAccount.authenticatorHash,
     });
   });
 
-  describe('a tza account whose keyring has a BLS key', () => {
-    const [initBls] = fixture.operations.initAccountBls.contents as unknown as [
-      { bls_proofs: string[] },
-    ];
-    const tza3 = fixture.tzaAccount3.address;
-    const keys3 = [
-      { name: 'default', publicKey: fixture.keys.second.publicKey },
-      { name: 'bls', publicKey: fixture.keys.bls.publicKey },
-    ];
-    const blsSigner = () => new InMemorySigner(fixture.keys.bls.secretKey);
-    const send = (signer: Signer, keys: NamedKey[]) => {
-      const { Tezos, preapply } = toolkit(signer, { initialized: false });
-      return {
-        preapply,
-        sent: Tezos.contract
-          .batch()
-          .withInitAccount({ source: tza3, keys, salt: fixture.tzaAccount3.salt })
-          .withSetRescueKey({
-            source: tza3,
-            publicKey: setRescueKey.public_key,
-            proof: setRescueKey.proof,
-          })
-          .send(),
-      };
-    };
-
-    it('signs the proofs of possession of the BLS keys of a signer, as octez-client', async () => {
-      const proved = await proveKeyringBlsKeys(keys3, blsSigner());
-      expect(proved).toEqual([keys3[0], { ...keys3[1], blsProof: initBls.bls_proofs[0] }]);
-      // A signer without the BLS key (here, another BLS key) proves nothing, and is not asked to.
-      const other = new StatefulAccountSigner(
-        tza3,
-        new InMemorySigner(b58Encode(new Uint8Array(32).fill(1), PrefixV2.BLS12_381SecretKey))
-      );
-      const prove = vi.spyOn(other, 'provePossession');
-      expect(await proveKeyringBlsKeys(keys3, other)).toEqual(keys3);
-      expect(prove).not.toHaveBeenCalled();
-    });
-
-    it('sends the proofs in bls_proofs, given or signed by the signer of the batch', async () => {
-      const given = send(
-        new StatefulAccountSigner(tza3, new InMemorySigner(fixture.keys.second.secretKey)),
-        await proveKeyringBlsKeys(keys3, blsSigner())
-      );
-      await given.sent;
-      expect(given.preapply.mock.calls[0][0][0].contents?.[0]).toMatchObject({
-        bls_proofs: initBls.bls_proofs,
-      });
-      const signed = send(new StatefulAccountSigner(tza3, blsSigner()), keys3);
-      await signed.sent;
-      expect(signed.preapply.mock.calls[0][0][0].contents?.[0]).toMatchObject({
-        bls_proofs: initBls.bls_proofs,
-      });
-    });
-
-    it('refuses a BLS key without proof which the signer does not hold', async () => {
-      const { sent } = send(
-        new StatefulAccountSigner(tza3, new InMemorySigner(fixture.keys.second.secretKey)),
-        keys3
-      );
-      await expect(sent).rejects.toThrow(/proof of possession/);
-    });
-  });
-
-  it('refuses an Init_account which is not first, or for another address', () => {
+  it('refuses an Init_account which is not first, for another address or without proofs', async () => {
     const batch = new TezosToolkit('http://unused.invalid').contract.batch();
-    batch.withSetRescueKey({ publicKey: setRescueKey.public_key, proof: setRescueKey.proof });
-    expect(() => batch.withInitAccount({ source: tza, keys, salt: '00' })).toThrow(/first/);
-    return expect(createInitAccountOperation({ source: tza, keys, salt: '00' })).rejects.toThrow(
+    batch.withTransfer({ to: tza, amount: 1 });
+    expect(() => batch.withInitAccount({ source: tza, keys, salt })).toThrow(/first/);
+    await expect(createInitAccountOperation({ source: tza, keys, salt: '00' })).rejects.toThrow(
       /Invalid address/
+    );
+    await expect(createInitAccountOperation({ source: tza, keys: bareKeys, salt })).rejects.toThrow(
+      /proof of possession/
     );
   });
 

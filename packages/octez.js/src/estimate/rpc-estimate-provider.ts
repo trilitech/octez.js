@@ -158,10 +158,10 @@ export class RPCEstimateProvider extends Provider implements EstimationProvider 
         'storage_size' in result && 'global_address' in result
           ? Number(result.storage_size) || 0
           : 0;
-      // init_account (the keyring of a tza account) and set_rescue_key (a rescue key): the
-      // storage they allocate is burned from the account
+      // init_account (the keyring of a tza account): the storage it allocates is burned from the
+      // account
       accumulatedStorage +=
-        (content.kind === OpKind.INIT_ACCOUNT || content.kind === OpKind.SET_RESCUE_KEY) &&
+        content.kind === OpKind.INIT_ACCOUNT &&
         'storage_size' in result
           ? Number(result.storage_size) || 0
           : 0;

@@ -18,6 +18,13 @@ const NAMED = {
   sendNamed: { hash: 'op158qrS1oopLq6GQhbmCvcJYoZydM7vwCKCVUprQc8b71Aujrg', level: 22115 },
   sendMldsa: { hash: 'ooAXHLVMRVQr1jytfscFwJdUxK5bmWXj6L3KhaRkLvn57757Ch1', level: 22121 },
 };
+// A tza account created on Viennanet (an Init_account with its keyring of an Ed25519 `default`
+// and an SLH-DSA `rescue_key`, each with its proof, signed by name by `default` carrying the hash
+// of that keyring), then a transfer it made, signed by `default`.
+const TZA = {
+  init: { hash: 'opRLo54xfte2BTWYhE9jgo8cBMav4sEVrDKC3wQyNdkMyH5NshG', level: 23524 },
+  send: { hash: 'opacWBjxE1c4revgUTPhHwLcXPnKwv3gV5qfw8Erv4P4L8iDKGt', level: 23528 },
+};
 
 const hex = (b) => Buffer.from(b).toString('hex');
 async function rpc(path, body) {
@@ -150,6 +157,31 @@ for (const [name, { hash, level }] of Object.entries(NAMED)) {
   };
 }
 
+// The tza account's operations as applied, its keyring and hash after its creation, and the node's
+// forging of its Init_account.
+const tza = {};
+for (const [name, { hash, level }] of Object.entries(TZA)) {
+  const found = (await rpc(`${RPC}/chains/main/blocks/${level}/operations/3`)).find(
+    (o) => o.hash === hash
+  );
+  const contents = found.contents.map(({ metadata: _metadata, ...c }) => c);
+  tza[name] = { hash, level, branch: found.branch, contents, signature: found.signature };
+}
+{
+  const source = tza.init.contents[0].source;
+  tza.account = source;
+  tza.keyring = await rpc(
+    `${RPC}/chains/main/blocks/${TZA.init.level}/context/contracts/${source}/authenticator_keys`
+  );
+  tza.authenticatorHash = await rpc(
+    `${RPC}/chains/main/blocks/${TZA.init.level}/context/contracts/${source}/authenticator_hash`
+  );
+  tza.unsignedHex = await rpc(`${BLOCK}/helpers/forge/operations`, {
+    branch: tza.init.branch,
+    contents: tza.init.contents,
+  });
+}
+
 const fixture = {
   provenance: { rpc: RPC, protocol, chainId, generator: 'scripts/generate-vienna-fixtures.mjs' },
   slhdsa: {
@@ -181,6 +213,7 @@ const fixture = {
     authenticatorHash,
   },
   namedKey,
+  tza,
 };
 console.log(
   '// Reference vectors of protocol Vienna, from a Viennanet node and its chain. Public test keys,\n' +

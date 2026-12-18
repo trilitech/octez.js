@@ -83,7 +83,6 @@ const MANAGER_KINDS = new Set<string>([
   'smart_rollup_recover_bond',
   'dal_publish_commitment',
   'init_account',
-  'set_rescue_key',
 ]);
 
 /** The source of a batch of manager operations, if `contents` is one. */
@@ -234,24 +233,24 @@ export type OperationSigning =
   | {
       form: 'plain';
       publicKey?: string;
-      /**
-       * For the batch which creates a tza account, the key name of its simulation: octez-client
-       * simulates it with a named-key signature even when the `default` key signs it plainly.
-       */
-      simulationKeyName?: string;
     }
   | ({ form: 'named'; publicKey: string } & NamedKeySigning);
 
-// The keyring committed by an Init_account: its initial storage, a list of pairs of a name and a
-// key (in binary, or in Base58Check).
-function initAccountKeyring(content: { initial_storage?: unknown }): KeyringEntry[] {
-  const storage = content.initial_storage;
+// The keyring committed by an Init_account (protocol Vienna): its initial keyring, a list of
+// `Pair name (Pair key proof)` (the key in binary, or in Base58Check), without the proofs, which
+// the address and the hash of the keyring do not commit to.
+function initAccountKeyring(content: { initial_keyring?: unknown }): KeyringEntry[] {
+  const storage = content.initial_keyring;
   if (!Array.isArray(storage)) {
     return [];
   }
   return storage.flatMap(
-    (item: { prim?: string; args?: { string?: string; bytes?: string }[] }) => {
-      const [name, key] = item?.prim === 'Pair' && Array.isArray(item.args) ? item.args : [];
+    (item: { prim?: string; args?: { string?: string; prim?: string; args?: unknown[] }[] }) => {
+      const [name, proven] = item?.prim === 'Pair' && Array.isArray(item.args) ? item.args : [];
+      const key =
+        proven?.prim === 'Pair' && Array.isArray(proven.args)
+          ? (proven.args[0] as { string?: string; bytes?: string } | undefined)
+          : undefined;
       if (typeof name?.string !== 'string') {
         return [];
       }
@@ -271,9 +270,9 @@ function initAccountKeyring(content: { initial_storage?: unknown }): KeyringEntr
  * - the manager operations of a stateful account: a named-key signature carrying its
  *   authenticator hash, by the key of its keyring named `keyName`, or else by the key of the
  *   signer (`default` first);
- * - the batch whose Init_account creates a tza account: it is signed by a key of the keyring which
- *   it installs: a plain signature by its `default` key, or a named-key signature by another key
- *   (or by the key named `keyName`), carrying the hash of that keyring;
+ * - the batch whose Init_account creates a tza account: a named-key signature by a key of the
+ *   keyring which it installs (`default` first, or the key named `keyName`), carrying the hash of
+ *   that keyring;
  * - a ballot or proposals of a stateful delegate: a plain signature while its `default` key is
  *   the key of its address and no key name is given (so that a delegate signing with a wallet
  *   which does not know stateful accounts keeps voting), a named-key signature otherwise;
@@ -302,7 +301,7 @@ export async function getOperationSigning(
   const authenticatorHash = await getAuthenticatorHash(context, account);
   const initAccount =
     managerAccount !== undefined && contents[0].kind === OpKind.INIT_ACCOUNT
-      ? (contents[0] as { initial_storage?: unknown })
+      ? (contents[0] as { initial_keyring?: unknown })
       : undefined;
   const resolveKey = async () => (typeof signerKey === 'function' ? signerKey() : signerKey);
   if (authenticatorHash === null) {
@@ -318,19 +317,19 @@ export async function getOperationSigning(
     const keyring = initAccountKeyring(initAccount);
     const entry = signingKeyName(account, keyring, await resolveKey(), keyName);
     const chainId = await context.readProvider.getChainId();
-    // Vienna: a named-key signature always carries a hash; for the batch creating the account,
-    // that of the keyring its Init_account commits to.
-    return keyName === undefined && entry.name === DEFAULT_KEY_NAME
-      ? { form: 'plain', publicKey: entry.public_key, simulationKeyName: DEFAULT_KEY_NAME }
-      : {
-          form: 'named',
-          authenticatorHash: computeAuthenticatorHash(
-            keyring.map(({ name, public_key }) => ({ name, publicKey: public_key }))
-          ),
-          keyName: entry.name,
-          chainId,
-          publicKey: entry.public_key,
-        };
+    // Vienna checks the batch creating the account against the keyring its Init_account commits
+    // to, and accepts a plain signature only from an account whose `default` key is the key of
+    // its address, which a tza account has not: it is always a named-key signature, carrying the
+    // hash of that keyring.
+    return {
+      form: 'named',
+      authenticatorHash: computeAuthenticatorHash(
+        keyring.map(({ name, public_key }) => ({ name, publicKey: public_key }))
+      ),
+      keyName: entry.name,
+      chainId,
+      publicKey: entry.public_key,
+    };
   }
   const key = await resolveKey();
   const [keyring, chainId] = await Promise.all([
@@ -440,9 +439,7 @@ export async function signOperation(
  */
 export function simulationSignature(signing: OperationSigning, stub: string): OperationSignature {
   if (signing.form === 'plain') {
-    return signing.simulationKeyName === undefined
-      ? stub
-      : { key_name: signing.simulationKeyName, signature: stub };
+    return stub;
   }
   return {
     ...(signing.authenticatorHash === undefined

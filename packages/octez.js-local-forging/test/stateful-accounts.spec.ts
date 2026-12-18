@@ -21,7 +21,10 @@ import { NamedKeySignature, OperationContents } from '@tezos-x/octez.js-rpc';
 const forger = new LocalForger(ProtocolsHash.ProtoALpha);
 describe('Stateful accounts: forging against Octez', () => {
   describe('unsigned operations', () => {
-    it.each(Object.entries(fixture.forged))('forges %s as Octez', async (_, op) => {
+    // Protocol Alpha's Init_account and Set_rescue_key are not Vienna's.
+    const alphaOnly = ['initAccount', 'initAccountBls', 'setRescueKey'];
+    const forged = Object.entries(fixture.forged).filter(([name]) => !alphaOnly.includes(name));
+    it.each(forged)('forges %s as Octez', async (_, op) => {
       const forged = await forger.forge({
         branch: op.branch,
         contents: op.contents as OperationContents[],
@@ -33,59 +36,27 @@ describe('Stateful accounts: forging against Octez', () => {
       });
     });
 
-    it('forges Init_account with the tag 116 and Set_rescue_key with the tag 117', () => {
-      const [init, setRescueKey] = fixture.operations.initAccount.contents;
-      const contents = fixture.forged.initAccount.unsigned.slice(64);
-      expect(init.kind).toBe('init_account');
-      expect(setRescueKey.kind).toBe('set_rescue_key');
-      expect(contents.slice(0, 4)).toBe('74ff');
-      expect(contents).toContain(`75ff${contents.slice(4, 44)}`);
+    // An Init_account as Vienna forges it (vienna.tza): the tag 116, the tza source as `ff` and
+    // its hash, the keyring with its proofs, then the salt behind a one-byte length; nothing after.
+    it('forges the Init_account of Viennanet as its node', async () => {
+      const { init, unsignedHex } = vienna.tza;
+      const op = { branch: init.branch, contents: init.contents as unknown as OperationContents[] };
+      expect(await forger.forge(op)).toBe(unsignedHex);
+      expect(await forger.parse(unsignedHex)).toEqual(op);
+      const [content] = init.contents;
+      const tza = buf2hex(b58DecodeAndCheckPrefix(content.source, [PrefixV2.TzaAccountHash], true));
+      expect(unsignedHex.slice(64, 68 + 40)).toBe(`74ff${tza}`);
+      expect(unsignedHex.endsWith(`20${content.salt}`)).toBe(true);
     });
 
-    it('refuses a salt longer than 32 bytes, and a rescue key of the wrong length', () => {
-      const [init, setRescueKey] = fixture.forged.initAccount.contents;
-      const forge = (content: object) =>
+    it('refuses a salt longer than 32 bytes', () => {
+      const [init] = vienna.tza.init.contents;
+      expect(() =>
         forger.forge({
-          branch: fixture.forged.initAccount.branch,
-          contents: [content as OperationContents],
-        });
-      expect(() => forge({ ...init, salt: '00'.repeat(33) })).toThrow(/salt/);
-      expect(() => forge({ ...setRescueKey, public_key: '00'.repeat(55) })).toThrow(
-        /rescue public key/
-      );
-    });
-
-    it('carries the BLS proofs of an Init_account after its salt, as Octez', async () => {
-      const [init] = fixture.forged.initAccountBls.contents;
-      const { unsigned } = fixture.forged.initAccountBls;
-      expect(init.bls_proofs).toHaveLength(1);
-      const proof = buf2hex(
-        b58DecodeAndCheckPrefix(init.bls_proofs[0], [PrefixV2.BLS12_381Signature], true)
-      );
-      // The salt (one byte, 0c), the byte length of the list (100), then the proof with its
-      // length (96).
-      expect(unsigned).toContain(`010c0000006400000060${proof}`);
-      // Without BLS key, the list is empty: 00000000.
-      const [plain] = fixture.forged.initAccount.contents;
-      expect(fixture.forged.initAccount.unsigned).toContain(`08${plain.salt}00000000`);
-      const forge = (content: object) =>
-        forger.forge({
-          branch: fixture.forged.initAccountBls.branch,
-          contents: [content as OperationContents],
-        });
-      // No bls_proofs: the empty list.
-      const { bls_proofs: _, ...withoutProofs } = plain;
-      expect(await forge(withoutProofs)).toBe(await forge(plain));
-      // Two proofs: the byte length of the list is 200 (spec of tza accounts).
-      const two = await forge({ ...init, bls_proofs: [init.bls_proofs[0], init.bls_proofs[0]] });
-      expect(two).toContain(`010c000000c800000060${proof}00000060${proof}`);
-      expect((await forger.parse(two)).contents[0]).toMatchObject({
-        bls_proofs: [init.bls_proofs[0], init.bls_proofs[0]],
-      });
-      expect(() => forge({ ...init, bls_proofs: Array(11).fill(init.bls_proofs[0]) })).toThrow(
-        /bls_proofs/
-      );
-      expect(() => forge({ ...init, bls_proofs: [fixture.signatures.mldsa] })).toThrow();
+          branch: vienna.tza.init.branch,
+          contents: [{ ...init, salt: '00'.repeat(33) } as unknown as OperationContents],
+        })
+      ).toThrow(/salt/);
     });
   });
 
@@ -94,9 +65,15 @@ describe('Stateful accounts: forging against Octez', () => {
   // it, parses back to the same signature, and verifies with the key of its name over the
   // operation and the suffix Vienna signs.
   describe('signed operations (protocol Vienna)', () => {
-    const named = Object.entries(vienna.namedKey);
+    // With the tza account's creation and first transfer, whose keyring is the one created.
+    const named = [
+      ...Object.entries(vienna.namedKey),
+      ...(['init', 'send'] as const).map(
+        (name) => [`tza ${name}`, { ...vienna.tza[name], keyring: vienna.tza.keyring }] as const
+      ),
+    ];
     const viennaForger = new LocalForger(ProtocolsHash.ProtoALpha);
-    const signedOf = async (op: (typeof vienna.namedKey)[keyof typeof vienna.namedKey]) => {
+    const signedOf = async (op: (typeof named)[number][1]) => {
       const unsigned = await viennaForger.forge({
         branch: op.branch,
         contents: op.contents as unknown as OperationContents[],

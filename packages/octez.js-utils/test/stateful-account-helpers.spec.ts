@@ -4,8 +4,7 @@ import {
   addKeyParameter,
   computeAuthenticatorHash,
   computeTzaAddress,
-  isBlsPublicKey,
-  keyringBlsProofs,
+  initialKeyring,
   keyringCodeHash,
   keyringStorage,
   NamedKey,
@@ -23,6 +22,8 @@ import {
   validateKeyring,
   verifyRescueKeyProof,
   verifyUpgradeConsent,
+  b58Encode,
+  PrefixV2,
 } from '../src/octez.js-utils';
 
 type InitAccount = { authenticator_code_hash: string; initial_storage: unknown; salt: string };
@@ -123,32 +124,40 @@ describe('keyrings and tza accounts: Octez reference vectors', () => {
     );
   });
 
-  // The proof of possession which octez-client signs for the BLS key (as for a tz4 reveal).
-  const [initAccountBls] = fixture.operations.initAccountBls.contents as unknown as [
-    InitAccount & { bls_proofs: string[] },
+  // The tza account created on Viennanet (vienna.tza): its Init_account's keyring with the
+  // proofs, the address and hash it commits to without them.
+  const { init, account, authenticatorHash } = vienna.tza;
+  const [created] = init.contents as unknown as [
+    InitAccount & {
+      initial_keyring: { args: [{ string: string }, { args: { bytes: string }[] }] }[];
+    },
   ];
-  const blsKey: NamedKey = {
-    name: 'bls',
-    publicKey: fixture.keys.bls.publicKey,
-    blsProof: initAccountBls.bls_proofs[0],
-  };
+  const proofPrefix = [PrefixV2.Ed25519Signature, PrefixV2.SLHDSASignature];
+  const provenKeys: NamedKey[] = vienna.tza.keyring.map(({ name, public_key }, i) => ({
+    name,
+    publicKey: public_key,
+    proof: b58Encode(created.initial_keyring[i].args[1].args[1].bytes, proofPrefix[i]),
+  }));
 
-  it('lists the BLS proofs of an Init_account in the order of the keys', () => {
-    const keys: NamedKey[] = [
-      { name: 'default', publicKey: fixture.keys.second.publicKey },
-      blsKey,
-    ];
-    expect(keyringBlsProofs(keys)).toEqual(initAccountBls.bls_proofs);
-    expect(keyringBlsProofs(toKeys(fixture.tzaAccount.keyring))).toEqual([]);
-    expect(initAccount).toMatchObject({ bls_proofs: [] });
-    // The proofs are not part of the address or of the keyring.
-    expect(computeTzaAddress(keys, fixture.tzaAccount3.salt)).toBe(fixture.tzaAccount3.address);
-    expect(keyringStorage(keys)).toEqual(initAccountBls.initial_storage);
-    expect(isBlsPublicKey(fixture.keys.bls.publicKey)).toBe(true);
-    expect(isBlsPublicKey(fixture.keys.second.publicKey)).toBe(false);
-    expect(() => keyringBlsProofs([keys[0], { ...blsKey, blsProof: undefined }])).toThrow(
+  it('builds the initial keyring of an Init_account as Viennanet', () => {
+    expect(initialKeyring(provenKeys)).toEqual(created.initial_keyring);
+    expect(computeTzaAddress(provenKeys, created.salt)).toBe(account);
+    expect(computeAuthenticatorHash(provenKeys)).toBe(authenticatorHash);
+    for (const { publicKey, proof } of provenKeys) {
+      expect(
+        verifyKeyProof({ chainId: vienna.provenance.chainId, account, publicKey, proof: proof! })
+      ).toBe(true);
+    }
+  });
+
+  it('refuses an initial keyring without its proofs or without an SLH-DSA rescue key', () => {
+    expect(() => initialKeyring([provenKeys[0], { ...provenKeys[1], proof: undefined }])).toThrow(
       /proof of possession/
     );
+    expect(() => initialKeyring([provenKeys[0]])).toThrow(/rescue_key/);
+    expect(() =>
+      initialKeyring([provenKeys[0], { ...provenKeys[0], name: RESCUE_KEY_NAME }])
+    ).toThrow(/SLH-DSA/);
   });
 });
 

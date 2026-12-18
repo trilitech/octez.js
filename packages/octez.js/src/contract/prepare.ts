@@ -29,8 +29,6 @@ import {
   RPCUpdateCompanionKeyOperation,
   InitAccountParams,
   RPCInitAccountOperation,
-  SetRescueKeyParams,
-  RPCSetRescueKeyOperation,
   SmartRollupAddMessagesParams,
   RPCSmartRollupAddMessagesOperation,
   SmartRollupOriginateParams,
@@ -45,9 +43,8 @@ import {
   computeTzaAddress,
   format,
   InvalidAddressError,
-  keyringBlsProofs,
   keyringCodeHash,
-  keyringStorage,
+  initialKeyring,
 } from '@tezos-x/octez.js-utils';
 import {
   InvalidCodeParameter,
@@ -344,29 +341,9 @@ export const createInitAccountOperation = async ({
     gas_limit: gasLimit,
     storage_limit: storageLimit,
     authenticator_code_hash: keyringCodeHash(),
-    initial_storage: keyringStorage(keys),
+    initial_keyring: initialKeyring(keys),
     salt: salt.toLowerCase(),
-    bls_proofs: keyringBlsProofs(keys),
   } as RPCInitAccountOperation;
-};
-
-export const createSetRescueKeyOperation = async ({
-  source,
-  fee,
-  gasLimit,
-  storageLimit,
-  publicKey,
-  proof,
-}: SetRescueKeyParams) => {
-  return {
-    kind: OpKind.SET_RESCUE_KEY,
-    source,
-    fee,
-    gas_limit: gasLimit,
-    storage_limit: storageLimit,
-    public_key: publicKey.toLowerCase(),
-    proof: proof.toLowerCase(),
-  } as RPCSetRescueKeyOperation;
 };
 
 export const createSmartRollupAddMessagesOperation = async ({

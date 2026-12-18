@@ -24,7 +24,6 @@ import {
   DalPublishCommitmentSchema,
   FailingNoopSchema,
   InitAccountSchema,
-  SetRescueKeySchema,
 } from './schema/operation';
 
 type OperationKind =
@@ -49,8 +48,7 @@ type OperationKind =
   | OpKind.SMART_ROLLUP_ADD_MESSAGES
   | OpKind.SMART_ROLLUP_EXECUTE_OUTBOX_MESSAGE
   | OpKind.DAL_PUBLISH_COMMITMENT
-  | OpKind.INIT_ACCOUNT
-  | OpKind.SET_RESCUE_KEY;
+  | OpKind.INIT_ACCOUNT;
 
 const OperationKindMapping = {
   activate_account: ActivationSchema,
@@ -76,7 +74,6 @@ const OperationKindMapping = {
   dal_publish_commitment: DalPublishCommitmentSchema,
   failing_noop: FailingNoopSchema,
   init_account: InitAccountSchema,
-  set_rescue_key: SetRescueKeySchema,
 };
 
 // Asymmetric difference: only account for things in arr2 that are not present in arr1, not vice versa

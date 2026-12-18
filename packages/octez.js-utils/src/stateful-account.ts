@@ -54,16 +54,10 @@ export interface NamedKey {
   /** Its public key, in Base58Check (any scheme a keyring accepts). */
   publicKey: string;
   /**
-   * For a BLS key (`BLpk...`), its proof of possession (`BLsig...`): the BLS signature of the
-   * public key in the proof-of-possession domain, the same proof as for the reveal of a tz4
-   * account. A BLS key enters a keyring (`Init_account`, `%set_keys`, `%add_key`) with it. It is
-   * not part of the keyring, of its authenticator hash or of a tza address.
-   */
-  blsProof?: string;
-  /**
    * Its proof of possession for the account on the chain (protocol Vienna): the key's signature
    * of {@link keyProofOfPossessionMessage}, plainly for every key but BLS, which signs it as a
-   * proof of possession. Every key given to `%set_keys` or `%add_key` comes with one. It is not
+   * proof of possession. Every key given to `%set_keys`, `%add_key` or an Init_account comes with
+   * one (for a tza account, the account is its tza address). It is not
    * part of the keyring, of its authenticator hash or of a tza address.
    */
   proof?: string;
@@ -72,37 +66,6 @@ export interface NamedKey {
 /** Whether a public key is a BLS key, which enters a keyring with a proof of possession. */
 export function isBlsPublicKey(publicKey: string): boolean {
   return b58DecodeAndCheckPrefix(publicKey)[1] === PrefixV2.BLS12_381PublicKey;
-}
-
-// The proof of possession of a key entering a keyring: required for a BLS key, refused for the
-// others (as the keyring does: "missing_bls_proof", "unused_bls_proof").
-function checkedBlsProof({ name, publicKey, blsProof }: NamedKey): string | undefined {
-  if (isBlsPublicKey(publicKey)) {
-    if (blsProof === undefined) {
-      throw new ParameterValidationError(
-        `The BLS key "${name}" enters a keyring with its proof of possession (blsProof)`,
-        ValidationResult.OTHER
-      );
-    }
-    b58DecodeAndCheckPrefix(blsProof, [PrefixV2.BLS12_381Signature]);
-    return blsProof;
-  }
-  if (blsProof !== undefined) {
-    throw new ParameterValidationError(
-      `The key "${name}" is not a BLS key: it enters a keyring without proof of possession`,
-      ValidationResult.OTHER
-    );
-  }
-  return undefined;
-}
-
-/**
- * The `bls_proofs` of an Init_account: the proofs of possession of the BLS keys of the keyring,
- * one per BLS key, in the order of the keys (empty if it has no BLS key).
- * @throws {@link ParameterValidationError} if a BLS key has no proof or another key has one
- */
-export function keyringBlsProofs(keys: NamedKey[]): string[] {
-  return keys.map(checkedBlsProof).filter((proof): proof is string => proof !== undefined);
 }
 
 // The signature prefixes of the proofs of each kind of key: a 64-byte signature may also be a
@@ -157,6 +120,39 @@ function keyEntry(key: NamedKey): MichelsonData {
 }
 
 const stringBytes = (s: string) => new TextEncoder().encode(s);
+
+/**
+ * The `initial_keyring` of an Init_account (protocol Vienna): every key of the keyring with its
+ * proof of possession for the tza account on the chain, `Pair name (Pair key proof)`, the key and
+ * the proof in binary (the Optimized form, the only one an Init_account accepts). As Vienna
+ * requires of every keyring, it holds a key named `default` and an SLH-DSA key named
+ * `rescue_key`. The address commits to {@link keyringStorage} of the same keys, without proofs.
+ * @throws {@link ParameterValidationError}
+ */
+export function initialKeyring(keys: NamedKey[]): MichelsonData {
+  validateKeyring(keys);
+  const rescue = keys.find(({ name }) => name === RESCUE_KEY_NAME);
+  if (rescue === undefined) {
+    throw new ParameterValidationError(
+      `A keyring has an SLH-DSA key named "${RESCUE_KEY_NAME}"`,
+      ValidationResult.OTHER
+    );
+  }
+  checkRescuePublicKey(rescue.publicKey);
+  return keys.map((key) => {
+    const [proof] = b58DecodeAndCheckPrefix(checkedProof(key), signaturePrefixes);
+    return {
+      prim: 'Pair',
+      args: [
+        { string: key.name },
+        {
+          prim: 'Pair',
+          args: [{ bytes: b58DecodePublicKey(key.publicKey) }, { bytes: buf2hex(proof) }],
+        },
+      ],
+    };
+  }) as MichelsonData;
+}
 
 /**
  * Checks that a key name is valid in a keyring, as Octez: 1 to 31 ASCII letters, digits, '_' or
