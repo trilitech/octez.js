@@ -19,8 +19,6 @@ import {
   checkDecodeTezosID,
   encodeTezosID,
   slhdsaSignatureTypes,
-  SLHDSA_KEY_TYPES,
-  tezosPrefix,
   hexBytes,
   isPairData,
   isPairType,
@@ -557,9 +555,7 @@ export type PublicKeyType =
   | 'BLS12_381PublicKey'
   | 'MLDSA44PublicKey'
   | 'FAESTPublicKey'
-  | 'SLHDSA1PublicKey'
-  | 'SLHDSA3PublicKey'
-  | 'SLHDSA5PublicKey';
+  | 'SLHDSAPublicKey';
 export interface PublicKey {
   type: PublicKeyType;
   publicKey: number[] | Uint8Array;
@@ -594,18 +590,11 @@ function readPublicKey(rd: Reader): PublicKey {
       type = 'FAESTPublicKey';
       ln = 32;
       break;
-    case PublicKeyID.SLHDSA: {
-      // The tag of the parameter set, then the FIPS 205 key, whose length the tag determines.
-      const keyTag = rd.readUint8();
-      const slhdsaType = keyTag <= 11 ? SLHDSA_KEY_TYPES[keyTag >> 2] : undefined;
-      if (slhdsaType === undefined) {
-        throw new Error(`unknown SLH-DSA parameter set tag: ${keyTag}`);
-      }
-      return {
-        type: slhdsaType,
-        publicKey: [keyTag, ...rd.readBytes(tezosPrefix[slhdsaType][0] - 1)],
-      };
-    }
+    case PublicKeyID.SLHDSA:
+      // An SLH-DSA-SHA2-128s key (protocol Vienna): the FIPS 205 key.
+      type = 'SLHDSAPublicKey';
+      ln = 32;
+      break;
     default:
       throw new Error(`unknown public key tag: ${tag}`);
   }
@@ -633,9 +622,7 @@ function writePublicKey(pk: PublicKey, w: Writer): void {
     case 'FAESTPublicKey':
       tag = PublicKeyID.FAEST;
       break;
-    case 'SLHDSA1PublicKey':
-    case 'SLHDSA3PublicKey':
-    case 'SLHDSA5PublicKey':
+    case 'SLHDSAPublicKey':
       tag = PublicKeyID.SLHDSA;
       break;
     default:
@@ -1026,12 +1013,7 @@ const getWriteTransformFunc = (t: MichelsonType): WriteTransformFunc => {
             'BLS12_381Signature',
             'MLDSA44Signature',
             'FAESTSignature',
-            'SLHDSA1sSignature',
-            'SLHDSA1fSignature',
-            'SLHDSA3sSignature',
-            'SLHDSA3fSignature',
-            'SLHDSA5sSignature',
-            'SLHDSA5fSignature',
+            'SLHDSASignature',
             'GenericSignature'
           );
           if (sig === null) {
@@ -1088,9 +1070,7 @@ const getWriteTransformFunc = (t: MichelsonType): WriteTransformFunc => {
             'BLS12_381PublicKey',
             'MLDSA44PublicKey',
             'FAESTPublicKey',
-            'SLHDSA1PublicKey',
-            'SLHDSA3PublicKey',
-            'SLHDSA5PublicKey'
+            'SLHDSAPublicKey'
           );
           if (key === null) {
             throw new MichelsonTypeError(t, `public key base58 expected: ${d.string}`, d);

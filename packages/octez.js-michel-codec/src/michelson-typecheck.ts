@@ -143,7 +143,8 @@ function assertScalarTypesEqual(a: MichelsonType, b: MichelsonType, field = fals
       if (parseInt(a.args[0].int, 10) !== parseInt((b as typeof a).args[0].int, 10)) {
         throw new MichelsonTypeError(
           a,
-          `${typeID(a)}: type argument mismatch: ${a.args[0].int} != ${(b as typeof a).args[0].int
+          `${typeID(a)}: type argument mismatch: ${a.args[0].int} != ${
+            (b as typeof a).args[0].int
           }`,
           undefined
         );
@@ -622,9 +623,7 @@ function assertDataValidInternal(d: MichelsonData, t: MichelsonType, ctx: Contex
           'BLS12_381PublicKey',
           'MLDSA44PublicKey',
           'FAESTPublicKey',
-          'SLHDSA1PublicKey',
-          'SLHDSA3PublicKey',
-          'SLHDSA5PublicKey'
+          'SLHDSAPublicKey'
         ) !== null
       ) {
         return;
@@ -658,12 +657,7 @@ function assertDataValidInternal(d: MichelsonData, t: MichelsonType, ctx: Contex
             'BLS12_381Signature',
             'MLDSA44Signature',
             'FAESTSignature',
-            'SLHDSA1sSignature',
-            'SLHDSA1fSignature',
-            'SLHDSA3sSignature',
-            'SLHDSA3fSignature',
-            'SLHDSA5sSignature',
-            'SLHDSA5fSignature',
+            'SLHDSASignature',
             'GenericSignature'
           ) !== null)
       ) {
@@ -703,7 +697,11 @@ function assertDataValidInternal(d: MichelsonData, t: MichelsonType, ctx: Contex
           assertDataValidInternal(v, t.args[0], ctx);
           if (t.prim === 'set') {
             if (prev !== undefined && _compareMichelsonData(t.args[0], prev, v) >= 0) {
-              throw new MichelsonTypeError(t, `set elements must be ordered: ${JSON.stringify(d)}`, d);
+              throw new MichelsonTypeError(
+                t,
+                `set elements must be ordered: ${JSON.stringify(d)}`,
+                d
+              );
             }
             prev = v;
           }
@@ -747,8 +745,15 @@ function assertDataValidInternal(d: MichelsonData, t: MichelsonType, ctx: Contex
           }
           assertDataValidInternal(v.args[0], t.args[0], ctx);
           assertDataValidInternal(v.args[1], t.args[1], ctx);
-          if (prev !== undefined && _compareMichelsonData(t.args[0], prev.args[0], v.args[0]) >= 0) {
-            throw new MichelsonTypeError(t, `map elements must be ordered: ${JSON.stringify(d)}`, d);
+          if (
+            prev !== undefined &&
+            _compareMichelsonData(t.args[0], prev.args[0], v.args[0]) >= 0
+          ) {
+            throw new MichelsonTypeError(
+              t,
+              `map elements must be ordered: ${JSON.stringify(d)}`,
+              d
+            );
           }
           prev = v;
         }
@@ -962,10 +967,10 @@ function functionTypeInternal(
     const ann =
       a.v !== undefined || a.t !== undefined || a.f !== undefined
         ? [
-          ...((a.v === null ? src.v : a.v) || []),
-          ...((a.t === null ? src.t : a.t) || []),
-          ...((a.f === null ? src.f : a.f) || []),
-        ]
+            ...((a.v === null ? src.v : a.v) || []),
+            ...((a.t === null ? src.t : a.t) || []),
+            ...((a.f === null ? src.f : a.f) || []),
+          ]
         : undefined;
 
     const { annots: _annots, ...rest } = t;
@@ -2218,35 +2223,35 @@ function functionTypeInternal(
         }
         return ProtoInferiorTo(proto, Protocol.PtJakarta)
           ? [
-            annotateVar({
-              prim: 'option',
-              args: [
-                {
-                  prim: 'pair',
-                  args: [{ prim: 'int' }, annotate(s[1], { t: null })],
-                },
-              ],
-            }),
-            ...stack.slice(2),
-          ]
+              annotateVar({
+                prim: 'option',
+                args: [
+                  {
+                    prim: 'pair',
+                    args: [{ prim: 'int' }, annotate(s[1], { t: null })],
+                  },
+                ],
+              }),
+              ...stack.slice(2),
+            ]
           : [
-            annotateVar({
-              prim: 'option',
-              args: [
-                {
-                  prim: 'pair',
-                  args: [
-                    { prim: 'bytes' },
-                    {
-                      prim: 'pair',
-                      args: [{ prim: 'int' }, annotate(s[1], { t: null })],
-                    },
-                  ],
-                },
-              ],
-            }),
-            ...stack.slice(2),
-          ];
+              annotateVar({
+                prim: 'option',
+                args: [
+                  {
+                    prim: 'pair',
+                    args: [
+                      { prim: 'bytes' },
+                      {
+                        prim: 'pair',
+                        args: [{ prim: 'int' }, annotate(s[1], { t: null })],
+                      },
+                    ],
+                  },
+                ],
+              }),
+              ...stack.slice(2),
+            ];
       }
 
       case 'OPEN_CHEST':

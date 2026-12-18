@@ -9,19 +9,19 @@ import {
 } from '../src/octez.js-local-forging';
 import {
   b58DecodeAndCheckPrefix,
-  b58Encode,
   buf2hex,
   PrefixV2,
-  slhdsaSignaturePrefixes,
   verifySignature,
 } from '@tezos-x/octez.js-utils';
-import { createHash } from 'crypto';
 import { NamedKeySignature, OperationContents } from '@tezos-x/octez.js-rpc';
 
 const forger = new LocalForger(ProtocolsHash.ProtoALpha);
 type Operation = (typeof fixture.operations)[keyof typeof fixture.operations];
-const operations = Object.entries(fixture.operations) as [string, Operation][];
-const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
+// Named-key signatures by FAEST (Alpha only) and SLH-DSA keys are Alpha's vectors: Vienna's
+// SLH-DSA signatures and its named-key encoding differ, and come with its named-key signing.
+const operations = (Object.entries(fixture.operations) as [string, Operation][]).filter(
+  ([name]) => name !== 'namedFaest' && name !== 'namedSlhdsa'
+);
 const unsignedLength = (op: Operation) =>
   op.signed.length - encodeOperationSignature(op.signature as never).length;
 
@@ -115,19 +115,6 @@ describe('Stateful accounts: forging against Octez', () => {
       ).toBe(op.signed);
     });
 
-    it('carries the key name, the hash and the scheme of a named-key signature', () => {
-      const { signature } = fixture.operations.namedFaest as { signature: NamedKeySignature };
-      expect(signature.key_name).toBe('faest');
-      expect(signature.authenticator_hash).toBe(fixture.afterKeys.authenticatorHash);
-      expect(signature.signature.startsWith('fasig')).toBe(true);
-      const element = encodeOperationSignature(signature);
-      // 0xfe, the hash, the key name, the FAEST prefix (tag 6), then the 64-byte suffix.
-      expect(element.slice(0, 4)).toBe('feff');
-      expect(element.slice(44, 56)).toBe('056661657374');
-      expect(element.slice(56, 60)).toBe('ff06');
-      expect(element.length / 2).toBe(1 + 21 + 6 + 1 + 5170 + 1);
-    });
-
     it('refuses a named-key signature of an operation which is neither manager nor voting', () => {
       const signature = fixture.operations.defaultKey.signature as NamedKeySignature;
       const forge = (contents: OperationContents[]) => () =>
@@ -142,47 +129,6 @@ describe('Stateful accounts: forging against Octez', () => {
       expect(forge([...proposals, ...transfer])).toThrow(/only signs manager and voting/);
       expect(forge(proposals)).not.toThrow();
     });
-
-    it('carries an SLH-DSA signature, its prefix tag after its length', () => {
-      const { signature } = fixture.operations.namedSlhdsa as { signature: NamedKeySignature };
-      expect(signature.signature.startsWith('SLsig1s')).toBe(true);
-      const element = encodeOperationSignature(signature);
-      // 0xfe, the hash, the key name, the prefix of SLH-DSA-128s (tag 7), then the suffix.
-      expect(element.slice(0, 4)).toBe('feff');
-      expect(element.slice(44, 58)).toBe('06' + Buffer.from('slhdsa').toString('hex'));
-      expect(element.slice(58, 62)).toBe('ff07');
-      expect(element.length / 2).toBe(1 + 21 + 7 + 1 + 1 + 7856);
-    });
-
-    // Octez decodes and re-encodes these operations, whose signatures are synthetic bytes of the
-    // length of each parameter set: it checks only their lengths when it decodes them.
-    it.each(fixture.slhdsaSignatureVectors.map((v) => [v.length, v] as const))(
-      'forges and parses an SLH-DSA signature of %i bytes as Octez',
-      (length, vector) => {
-        const bytes = new Uint8Array(length).map((_, i) => (i * 7 + length) & 0xff);
-        const pre = slhdsaSignaturePrefixes[length];
-        const signature = b58Encode(bytes, pre);
-        expect(sha256(signature)).toBe(vector.base58Sha256);
-        const base = fixture.operations.namedEd25519;
-        const unsigned = base.signed.slice(0, unsignedLength(base));
-        const contents = base.contents as OperationContents[];
-        const plain = forgeSignedOperation(unsigned, signature, contents);
-        const named = forgeSignedOperation(
-          unsigned,
-          { ...(vector.named as Omit<NamedKeySignature, 'signature'>), signature },
-          contents
-        );
-        expect(plain.slice(unsigned.length, unsigned.length + 4)).toBe(
-          'ff' + vector.prefixTag.toString(16).padStart(2, '0')
-        );
-        expect(sha256(plain)).toBe(vector.plainSha256);
-        expect(sha256(named)).toBe(vector.namedSha256);
-        expect(parseSignedOperation(plain).signature).toBe(signature);
-        expect(parseSignedOperation(named).signature).toEqual({ ...vector.named, signature });
-      },
-      // Base58 of a long signature takes a while when the whole test suite runs in parallel.
-      30_000
-    );
 
     it('refuses an option byte other than 0x00 and 0xff', () => {
       const op = fixture.operations.defaultKey;

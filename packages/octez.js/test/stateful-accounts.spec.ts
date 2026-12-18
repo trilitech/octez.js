@@ -75,6 +75,9 @@ function setup({
   const getHash = vi.spyOn(rpc, 'getAuthenticatorHash').mockResolvedValue(hash);
   const getKeys = vi.spyOn(rpc, 'getAuthenticatorKeys').mockResolvedValue(keyring);
   vi.spyOn(context.readProvider, 'getChainId').mockResolvedValue(fixture.chainId);
+  if (!statefulProtocol) {
+    vi.spyOn(rpc, 'getUpgraderContractHash').mockRejectedValue(new Error('404'));
+  }
   vi.spyOn(context.readProvider, 'getProtocolConstants').mockResolvedValue(
     (statefulProtocol
       ? {
@@ -90,13 +93,32 @@ function setup({
 describe('protocols with stateful accounts', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  // Through the real read provider: only the RPC reply is mocked, as a node answers it.
+  // Through the real read provider: only the RPC replies are mocked, as a node answers them.
+  // Alpha says so in its constants; Vienna has no such constant, but answers the address of
+  // the upgrader, which a node of a protocol without stateful accounts does not have (404).
   it.each([
-    ['has them when its constants carry their flags', { stateful_account_required: false }, true],
-    ['has none otherwise', {}, false],
-  ])('a protocol %s', async (_, flags, expected) => {
+    [
+      'has them when its constants carry their flags (Alpha)',
+      { stateful_account_required: false },
+      undefined,
+      true,
+    ],
+    [
+      'has them when its node knows the upgrader (Vienna)',
+      {},
+      'KT1UpgradeToStatefuLAccountNow2YZN5k',
+      true,
+    ],
+    ['has none otherwise', {}, undefined, false],
+  ])('a protocol %s', async (_, flags, upgrader, expected) => {
     const rpc = new RpcClient('http://unused.invalid');
     const context = new Context(rpc, undefined, Protocols.ProtoALpha);
+    const askUpgrader = vi.spyOn(rpc, 'getUpgraderContractHash');
+    if (upgrader === undefined) {
+      askUpgrader.mockRejectedValue(new Error('Http error response: (404)'));
+    } else {
+      askUpgrader.mockResolvedValue(upgrader);
+    }
     vi.spyOn(rpc, 'getConstants').mockResolvedValue({
       hard_gas_limit_per_operation: new BigNumber(1040000),
       hard_gas_limit_per_block: new BigNumber(1733333),
@@ -106,6 +128,9 @@ describe('protocols with stateful accounts', () => {
       ...flags,
     } as never);
     expect(await hasStatefulAccounts(context)).toBe(expected);
+    // The answer is kept: the node is not asked again for a while.
+    expect(await hasStatefulAccounts(context)).toBe(expected);
+    expect(askUpgrader.mock.calls.length).toBeLessThanOrEqual(1);
   });
 });
 
@@ -316,34 +341,37 @@ describe('named-key signatures of stateful accounts', () => {
     ).rejects.toThrow(/no key named "missing"/);
   });
 
-  it.each(Object.entries(fixture.operations))(
-    'computes the size of the signature of %s as forged by Octez',
-    (_, op) => {
-      const signature = op.signature as string | NamedKeySignature;
-      const size = signatureLength(op) / 2;
-      if (typeof signature === 'string') {
-        return;
-      }
-      const keyOfName: Record<string, string> = {
-        default:
-          op === fixture.operations.fromTza
-            ? fixture.keys.second.publicKey
-            : fixture.keys.bootstrap1.publicKey,
-        second: fixture.keys.second.publicKey,
-        faest: fixture.keys.faest.publicKey,
-        mldsa: fixture.keys.mldsa.publicKey,
-        slhdsa: fixture.slhdsaKeys['sha2-128s'].publicKey,
-        alt: fixture.keys.third.publicKey,
-      };
-      const key = keyOfName[signature.key_name];
-      expect(
-        operationSignatureSize(key, {
-          authenticatorHash: signature.authenticator_hash,
-          keyName: signature.key_name,
-        })
-      ).toBe(size);
+  // FAEST (Alpha only) and SLH-DSA named-key signatures are Alpha's vectors; Vienna's come with
+  // its named-key signing.
+  it.each(
+    Object.entries(fixture.operations).filter(
+      ([name]) => name !== 'namedFaest' && name !== 'namedSlhdsa'
+    )
+  )('computes the size of the signature of %s as forged by Octez', (_, op) => {
+    const signature = op.signature as string | NamedKeySignature;
+    const size = signatureLength(op) / 2;
+    if (typeof signature === 'string') {
+      return;
     }
-  );
+    const keyOfName: Record<string, string> = {
+      default:
+        op === fixture.operations.fromTza
+          ? fixture.keys.second.publicKey
+          : fixture.keys.bootstrap1.publicKey,
+      second: fixture.keys.second.publicKey,
+      faest: fixture.keys.faest.publicKey,
+      mldsa: fixture.keys.mldsa.publicKey,
+      slhdsa: fixture.slhdsaKeys['sha2-128s'].publicKey,
+      alt: fixture.keys.third.publicKey,
+    };
+    const key = keyOfName[signature.key_name];
+    expect(
+      operationSignatureSize(key, {
+        authenticatorHash: signature.authenticator_hash,
+        keyName: signature.key_name,
+      })
+    ).toBe(size);
+  });
 });
 
 describe('operations of stateful accounts through the toolkit', () => {

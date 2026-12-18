@@ -20,7 +20,6 @@ import {
   PrefixV2,
   payloadLength,
   signaturePrefixes,
-  slhdsaSignaturePrefixes,
 } from '@tezos-x/octez.js-utils';
 import { OperationContents, OperationSignature, NamedKeySignature } from '@tezos-x/octez.js-rpc';
 import { InvalidSignatureError, ParameterValidationError } from '@tezos-x/octez.js-core';
@@ -43,15 +42,13 @@ export const FOR_AUTH_KEY_NAME_MAX_BYTES = 255;
 /** The size of the signature suffix of a signed operation. */
 export const SIGNATURE_SUFFIX_SIZE = 64;
 
-// The schemes whose signatures are longer than 64 bytes: their tag in the signature prefix. SLH-DSA
-// signatures carry no scheme tag: their prefixes have tags 7 to 12, by increasing length.
+// The schemes whose signatures are longer than 64 bytes: their tag in the signature prefix, as
+// Vienna's `Signature.prefix_encoding` (3 BLS, 4 ML-DSA-44, 5 SLH-DSA-SHA2-128s).
 const prefixTags: [PrefixV2, number][] = [
   [PrefixV2.BLS12_381Signature, 3],
   [PrefixV2.MLDSA44Signature, 4],
+  [PrefixV2.SLHDSASignature, 5],
   [PrefixV2.FAESTSignature, 6],
-  ...Object.entries(slhdsaSignaturePrefixes)
-    .sort(([a], [b]) => Number(a) - Number(b))
-    .map(([, pre], i): [PrefixV2, number] => [pre, 7 + i]),
 ];
 
 const managerKinds = new Set<string>([

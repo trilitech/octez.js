@@ -1,3 +1,4 @@
+import { vienna } from '../../../test-fixtures/vienna';
 import {
   entrypointEncoder,
   entrypointDecoder,
@@ -114,7 +115,9 @@ describe('Tests for Entrypoint functions and for encode and decoder error messag
     } catch (e: unknown) {
       expect(e).toBeInstanceOf(InvalidKeyHashError);
       if (e instanceof InvalidKeyHashError) {
-        expect(e.message).toContain(`Invalid public key hash "tz5WXYtyDUNL91qfiCJtVUX746QpNv5i5ve5"`);
+        expect(e.message).toContain(
+          `Invalid public key hash "tz5WXYtyDUNL91qfiCJtVUX746QpNv5i5ve5"`
+        );
       }
     }
   });
@@ -142,7 +145,9 @@ describe('Tests for Entrypoint functions and for encode and decoder error messag
     } catch (e: unknown) {
       expect(e).toBeInstanceOf(InvalidKeyHashError);
       if (e instanceof InvalidKeyHashError) {
-        expect(e.message).toContain(`Invalid public key hash "tz5WXYtyDUNL91qfiCJtVUX746QpNv5i5ve5"`);
+        expect(e.message).toContain(
+          `Invalid public key hash "tz5WXYtyDUNL91qfiCJtVUX746QpNv5i5ve5"`
+        );
       }
     }
   });
@@ -255,12 +260,12 @@ describe('Tests for Entrypoint functions and for encode and decoder error messag
       'BLpk1yKS9X6vrUiAZiZYfnjiDPkEf215W6rMX6c9gZ7FSFkkH63ZjAuU7VKvZfiBWaoCWtwWY8dQ'
     );
 
+    // The tag 5 is an SLH-DSA-SHA2-128s key (protocol Vienna): its 32 bytes follow the tag.
+    expect(
+      publicKeyDecoder(Uint8ArrayConsumer.fromHexString(vienna.slhdsa.packedKey.slice(12)))
+    ).toEqual(vienna.slhdsa.publicKey);
     expect(() =>
-      publicKeyDecoder(
-        Uint8ArrayConsumer.fromHexString(
-          '055c8244b8de7d57795962c1bfc855d0813f8c61eddf3795f804ccdea3e4c82ae9'
-        )
-      )
+      publicKeyDecoder(Uint8ArrayConsumer.fromHexString(vienna.slhdsa.packedKey.slice(12, -2)))
     ).toThrow(InvalidPublicKeyError);
   });
 
@@ -711,8 +716,10 @@ describe('length-prefixed operation fields', () => {
           counter: '7',
           gas_limit: '3250',
           storage_limit: '0',
-          public_key: 'BLpk1xqBc7HwrFwF7vSs8jaBy1cvx8AaL3DU1CLZiPhbimf6u8Si65LQvJu37b4J4mKTgrDf5qbc',
-          proof: 'BLsig9m7E7NBVMa29m3pKqcXZ1yq8usLr7PiaQeMvQnxxj4uCQ3u1ZXLoubmAvD9CPc7iXutSPPXG43nyfua8NxvqQSk8z3kRLq7QX14ZApkvk8Vp3TNtJPbYh4F1nxPVk1ra7XGNr6ZTB',
+          public_key:
+            'BLpk1xqBc7HwrFwF7vSs8jaBy1cvx8AaL3DU1CLZiPhbimf6u8Si65LQvJu37b4J4mKTgrDf5qbc',
+          proof:
+            'BLsig9m7E7NBVMa29m3pKqcXZ1yq8usLr7PiaQeMvQnxxj4uCQ3u1ZXLoubmAvD9CPc7iXutSPPXG43nyfua8NxvqQSk8z3kRLq7QX14ZApkvk8Vp3TNtJPbYh4F1nxPVk1ra7XGNr6ZTB',
         },
         {
           kind: OpKind.DELEGATION,

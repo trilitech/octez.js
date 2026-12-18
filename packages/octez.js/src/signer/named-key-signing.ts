@@ -129,18 +129,45 @@ export async function getAuthenticatorHash(
   }
 }
 
+// Whether a context's network has stateful accounts, as last found, and when (see
+// hasStatefulAccounts). Kept for a while so that octez.js asks at most once in that time.
+const statefulAccountsKnown = new WeakMap<Context, { value: boolean; at: number }>();
+const STATEFUL_ACCOUNTS_TTL_MS = 10 * 60 * 1000;
+
 /**
- * Whether the protocol of the head has stateful accounts (protocol Alpha onwards): its constants
- * have the flags of stateful accounts.
+ * Whether the protocol of the head has stateful accounts. Protocol Alpha says so in its constants
+ * (`stateful_account_required`); protocol Vienna has no such constant, but its nodes answer the
+ * address of the upgrader (`/context/upgrader/contract_hash`), which nodes of protocols without
+ * stateful accounts do not have (404). The answer is kept for ten minutes per context.
  */
 export async function hasStatefulAccounts(context: Context): Promise<boolean> {
+  const known = statefulAccountsKnown.get(context);
+  if (known !== undefined && Date.now() - known.at < STATEFUL_ACCOUNTS_TTL_MS) {
+    return known.value;
+  }
+  const value = await findStatefulAccounts(context);
+  statefulAccountsKnown.set(context, { value, at: Date.now() });
+  return value;
+}
+
+async function findStatefulAccounts(context: Context): Promise<boolean> {
   try {
     const constants = await context.readProvider.getProtocolConstants('head');
-    return (
+    if (
       typeof constants === 'object' &&
       constants !== null &&
       'stateful_account_required' in constants
-    );
+    ) {
+      return true;
+    }
+  } catch {
+    // Asked below.
+  }
+  if (typeof context.rpc.getUpgraderContractHash !== 'function') {
+    return false;
+  }
+  try {
+    return typeof (await context.rpc.getUpgraderContractHash()) === 'string';
   } catch {
     return false;
   }

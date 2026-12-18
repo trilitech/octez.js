@@ -12,8 +12,6 @@ import {
   b58DecodePublicKey,
   b58DecodeAddress,
   signaturePrefixes,
-  slhdsaParameterSetOfTag,
-  slhdsaPublicKeyPrefix,
 } from '@tezos-x/octez.js-utils';
 import {
   OversizedEntryPointError,
@@ -323,21 +321,11 @@ export const publicKeyDecoder = (val: Uint8ArrayConsumer) => {
       2: PrefixV2.P256PublicKey,
       3: PrefixV2.BLS12_381PublicKey,
       4: PrefixV2.MLDSA44PublicKey,
+      // SLH-DSA-SHA2-128s (protocol Vienna): the FIPS 205 key.
+      5: PrefixV2.SLHDSAPublicKey,
       6: PrefixV2.FAESTPublicKey,
     } as Record<number, PrefixV2 | undefined>
   )[preamble[0]];
-  if (preamble[0] === 5) {
-    // SLH-DSA: the tag of the parameter set, then the FIPS 205 key, whose length the tag
-    // determines.
-    const p = val.length() > 0 ? slhdsaParameterSetOfTag(val.get(0)) : undefined;
-    if (p === undefined) {
-      throw new InvalidPublicKeyError(undefined, ValidationResult.NO_PREFIX_MATCHED);
-    }
-    if (val.length() < 1 + p.publicKeySize) {
-      throw new InvalidPublicKeyError(undefined, ValidationResult.INVALID_LENGTH);
-    }
-    return b58Encode(val.consume(1 + p.publicKeySize), slhdsaPublicKeyPrefix(p));
-  }
   if (prefix === undefined) {
     throw new InvalidPublicKeyError(undefined, ValidationResult.NO_PREFIX_MATCHED);
   }
@@ -538,7 +526,9 @@ const signatureV1Encoder = (val: string) => {
     if (pre === PrefixV2.BLS12_381Signature) {
       return paddedBytesEncoder(buf2hex(data));
     } else {
-      throw new ProhibitedActionError('we only support encoding of BLSIG signatures from protocol Seoul');
+      throw new ProhibitedActionError(
+        'we only support encoding of BLSIG signatures from protocol Seoul'
+      );
     }
   } catch (err: unknown) {
     if (err instanceof ParameterValidationError) {
