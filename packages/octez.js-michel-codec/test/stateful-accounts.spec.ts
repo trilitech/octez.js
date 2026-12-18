@@ -1,4 +1,5 @@
 import { statefulAccounts as fixture } from '../../../test-fixtures/stateful-accounts';
+import { vienna } from '../../../test-fixtures/vienna';
 import {
   assertDataValid,
   MichelsonType,
@@ -7,7 +8,8 @@ import {
 } from '../src/octez.js-michel-codec';
 
 // Octez packs the values (`octez-client hash data`) of the new kinds of keys, key hashes,
-// signatures and addresses of protocol Alpha.
+// signatures and addresses of stateful accounts (SLH-DSA and BLS48-581: protocol Vienna, from a
+// Viennanet node).
 const cases: { name: string; type: MichelsonType; value: string; packed: string }[] = [
   {
     name: 'address of a tza account',
@@ -15,42 +17,43 @@ const cases: { name: string; type: MichelsonType; value: string; packed: string 
     value: fixture.tzaAccount.address,
     packed: fixture.packed.tzaAddress,
   },
+  // BLS48-581 (tz7, protocol Vienna): the optimized forms a Viennanet node gives.
   {
-    name: 'FAEST key hash',
+    name: 'BLS48-581 key hash',
     type: { prim: 'key_hash' },
-    value: fixture.keys.faest.publicKeyHash,
-    packed: fixture.packed.faestKeyHash,
+    value: vienna.bls48.publicKeyHash,
+    packed: vienna.bls48.packedKeyHash,
   },
   {
-    name: 'FAEST key',
+    name: 'BLS48-581 key',
     type: { prim: 'key' },
-    value: fixture.keys.faest.publicKey,
-    packed: fixture.packed.faestKey,
+    value: vienna.bls48.publicKey,
+    packed: vienna.bls48.packedKey,
   },
   {
-    name: 'FAEST signature',
+    name: 'BLS48-581 signature',
     type: { prim: 'signature' },
-    value: fixture.signatures.faest,
-    packed: fixture.packed.faestSignature,
+    value: vienna.bls48.signature,
+    packed: vienna.bls48.packedSignature,
   },
-  // SLH-DSA: a key carries the tag of its parameter set, and its hash (tz6) covers the tag.
-  ...Object.entries(fixture.slhdsaKeys).map(([set, key]) => ({
-    name: `SLH-DSA-${set} key`,
-    type: { prim: 'key' } as MichelsonType,
-    value: key.publicKey,
-    packed: fixture.packed.slhdsaKeys[set as keyof typeof fixture.packed.slhdsaKeys],
-  })),
+  // SLH-DSA (protocol Vienna, SLH-DSA-SHA2-128s): packed by a Viennanet node.
+  {
+    name: 'SLH-DSA key',
+    type: { prim: 'key' },
+    value: vienna.slhdsa.publicKey,
+    packed: vienna.slhdsa.packedKey,
+  },
   {
     name: 'SLH-DSA key hash',
     type: { prim: 'key_hash' },
-    value: fixture.slhdsaKeys['sha2-128s'].publicKeyHash,
-    packed: fixture.packed.slhdsaKeyHash,
+    value: vienna.slhdsa.publicKeyHash,
+    packed: vienna.slhdsa.packedKeyHash,
   },
   {
     name: 'SLH-DSA-SHA2-128s signature',
     type: { prim: 'signature' },
-    value: fixture.signatures.slhdsa,
-    packed: fixture.packed.slhdsaSignature,
+    value: vienna.slhdsa.signature,
+    packed: vienna.slhdsa.packedSignature,
   },
 ];
 
@@ -74,16 +77,15 @@ describe.each(cases)('Michelson $name', ({ type, value, packed }) => {
 });
 
 describe('SLH-DSA keys', () => {
-  // The packed key: 05, 0a, its 4-byte length, then the key tag (5) and the parameter set tag.
-  const key = fixture.packed.slhdsaKeys['sha2-128s'].slice(12);
+  // The packed key: 05, 0a, its 4-byte length, then the key tag (5) and the 32-byte key.
+  const key = vienna.slhdsa.packedKey.slice(12);
 
-  it('reject a parameter set tag which Octez does not know', () => {
-    expect(() => assertDataValid({ bytes: `050c${key.slice(4)}` }, { prim: 'key' })).toThrow();
+  it('are the tag 5 and the 32 bytes of the FIPS 205 key, with no parameter-set byte', () => {
+    expect(key).toBe(`05${vienna.slhdsa.publicKeyBytes}`);
   });
 
-  it('reject a key of the length of another security category', () => {
-    // The tag of SLH-DSA-SHA2-192s (4) with the 32-byte key of SLH-DSA-SHA2-128s.
-    expect(() => assertDataValid({ bytes: `0504${key.slice(4)}` }, { prim: 'key' })).toThrow();
+  it('reject a key of another length', () => {
+    expect(() => assertDataValid({ bytes: `${key}00` }, { prim: 'key' })).toThrow();
   });
 });
 
@@ -113,10 +115,22 @@ describe('tza account hashes', () => {
   });
 });
 
-describe('the consent statement of an upgrade', () => {
-  it('packs as the bytes Octez shows', () => {
-    expect(packDataBytes({ string: fixture.consent.statement }, { prim: 'string' })).toEqual({
-      bytes: fixture.consent.packed,
+describe('the acknowledgment statement of an upgrade', () => {
+  it('packs as the node packs it', () => {
+    expect(packDataBytes({ string: vienna.upgrade.statement }, { prim: 'string' })).toEqual({
+      bytes: vienna.upgrade.packedStatement,
     });
+  });
+
+  it('typechecks the parameter of the upgrade which Viennanet applied', () => {
+    expect(() =>
+      assertDataValid(vienna.upgrade.parameter.value as never, {
+        prim: 'pair',
+        args: [
+          { prim: 'key' },
+          { prim: 'pair', args: [{ prim: 'signature' }, { prim: 'signature' }] },
+        ],
+      })
+    ).not.toThrow();
   });
 });

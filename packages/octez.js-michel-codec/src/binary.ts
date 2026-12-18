@@ -19,8 +19,6 @@ import {
   checkDecodeTezosID,
   encodeTezosID,
   slhdsaSignatureTypes,
-  SLHDSA_KEY_TYPES,
-  tezosPrefix,
   hexBytes,
   isPairData,
   isPairType,
@@ -365,7 +363,7 @@ enum PublicKeyHashID {
   BLS12_381 = 3,
   MLDSA44 = 4,
   SLHDSA = 5,
-  FAEST = 6,
+  BLS48_581 = 7,
   // The tag of tza account hashes (stateful accounts), next to public key hashes, as in Octez.
   TZA = 255,
 }
@@ -376,7 +374,7 @@ type AddressType =
   | 'P256PublicKeyHash'
   | 'BLS12_381PublicKeyHash'
   | 'MLDSA44PublicKeyHash'
-  | 'FAESTPublicKeyHash'
+  | 'BLS48_581PublicKeyHash'
   | 'SLHDSAPublicKeyHash'
   | 'TzaAccountHash'
   | 'ContractHash'
@@ -411,8 +409,8 @@ function readPublicKeyHash(rd: Reader, allowTza = false): Address {
     case PublicKeyHashID.MLDSA44:
       type = 'MLDSA44PublicKeyHash';
       break;
-    case PublicKeyHashID.FAEST:
-      type = 'FAESTPublicKeyHash';
+    case PublicKeyHashID.BLS48_581:
+      type = 'BLS48_581PublicKeyHash';
       break;
     case PublicKeyHashID.SLHDSA:
       type = 'SLHDSAPublicKeyHash';
@@ -491,8 +489,8 @@ function writePublicKeyHash(a: Address, w: Writer): void {
     case 'MLDSA44PublicKeyHash':
       tag = PublicKeyHashID.MLDSA44;
       break;
-    case 'FAESTPublicKeyHash':
-      tag = PublicKeyHashID.FAEST;
+    case 'BLS48_581PublicKeyHash':
+      tag = PublicKeyHashID.BLS48_581;
       break;
     case 'SLHDSAPublicKeyHash':
       tag = PublicKeyHashID.SLHDSA;
@@ -547,7 +545,7 @@ enum PublicKeyID {
   BLS12_381 = 3,
   MLDSA44 = 4,
   SLHDSA = 5,
-  FAEST = 6,
+  BLS48_581 = 7,
 }
 
 export type PublicKeyType =
@@ -556,10 +554,8 @@ export type PublicKeyType =
   | 'P256PublicKey'
   | 'BLS12_381PublicKey'
   | 'MLDSA44PublicKey'
-  | 'FAESTPublicKey'
-  | 'SLHDSA1PublicKey'
-  | 'SLHDSA3PublicKey'
-  | 'SLHDSA5PublicKey';
+  | 'BLS48_581PublicKey'
+  | 'SLHDSAPublicKey';
 export interface PublicKey {
   type: PublicKeyType;
   publicKey: number[] | Uint8Array;
@@ -590,22 +586,16 @@ function readPublicKey(rd: Reader): PublicKey {
       type = 'MLDSA44PublicKey';
       ln = 1312;
       break;
-    case PublicKeyID.FAEST:
-      type = 'FAESTPublicKey';
+    case PublicKeyID.BLS48_581:
+      // A BLS48-581 key (protocol Vienna's tz7): the compressed G1 point.
+      type = 'BLS48_581PublicKey';
+      ln = 73;
+      break;
+    case PublicKeyID.SLHDSA:
+      // An SLH-DSA-SHA2-128s key (protocol Vienna): the FIPS 205 key.
+      type = 'SLHDSAPublicKey';
       ln = 32;
       break;
-    case PublicKeyID.SLHDSA: {
-      // The tag of the parameter set, then the FIPS 205 key, whose length the tag determines.
-      const keyTag = rd.readUint8();
-      const slhdsaType = keyTag <= 11 ? SLHDSA_KEY_TYPES[keyTag >> 2] : undefined;
-      if (slhdsaType === undefined) {
-        throw new Error(`unknown SLH-DSA parameter set tag: ${keyTag}`);
-      }
-      return {
-        type: slhdsaType,
-        publicKey: [keyTag, ...rd.readBytes(tezosPrefix[slhdsaType][0] - 1)],
-      };
-    }
     default:
       throw new Error(`unknown public key tag: ${tag}`);
   }
@@ -630,12 +620,10 @@ function writePublicKey(pk: PublicKey, w: Writer): void {
     case 'MLDSA44PublicKey':
       tag = PublicKeyID.MLDSA44;
       break;
-    case 'FAESTPublicKey':
-      tag = PublicKeyID.FAEST;
+    case 'BLS48_581PublicKey':
+      tag = PublicKeyID.BLS48_581;
       break;
-    case 'SLHDSA1PublicKey':
-    case 'SLHDSA3PublicKey':
-    case 'SLHDSA5PublicKey':
+    case 'SLHDSAPublicKey':
       tag = PublicKeyID.SLHDSA;
       break;
     default:
@@ -1025,13 +1013,8 @@ const getWriteTransformFunc = (t: MichelsonType): WriteTransformFunc => {
             'P256Signature',
             'BLS12_381Signature',
             'MLDSA44Signature',
-            'FAESTSignature',
-            'SLHDSA1sSignature',
-            'SLHDSA1fSignature',
-            'SLHDSA3sSignature',
-            'SLHDSA3fSignature',
-            'SLHDSA5sSignature',
-            'SLHDSA5fSignature',
+            'BLS48_581Signature',
+            'SLHDSASignature',
             'GenericSignature'
           );
           if (sig === null) {
@@ -1058,7 +1041,7 @@ const getWriteTransformFunc = (t: MichelsonType): WriteTransformFunc => {
             'P256PublicKeyHash',
             'BLS12_381PublicKeyHash',
             'MLDSA44PublicKeyHash',
-            'FAESTPublicKeyHash',
+            'BLS48_581PublicKeyHash',
             'SLHDSAPublicKeyHash'
           );
           if (pkh === null) {
@@ -1087,10 +1070,8 @@ const getWriteTransformFunc = (t: MichelsonType): WriteTransformFunc => {
             'P256PublicKey',
             'BLS12_381PublicKey',
             'MLDSA44PublicKey',
-            'FAESTPublicKey',
-            'SLHDSA1PublicKey',
-            'SLHDSA3PublicKey',
-            'SLHDSA5PublicKey'
+            'BLS48_581PublicKey',
+            'SLHDSAPublicKey'
           );
           if (key === null) {
             throw new MichelsonTypeError(t, `public key base58 expected: ${d.string}`, d);
@@ -1122,7 +1103,7 @@ const getWriteTransformFunc = (t: MichelsonType): WriteTransformFunc => {
             'P256PublicKeyHash',
             'BLS12_381PublicKeyHash',
             'MLDSA44PublicKeyHash',
-            'FAESTPublicKeyHash',
+            'BLS48_581PublicKeyHash',
             'SLHDSAPublicKeyHash',
             'TzaAccountHash',
             'ContractHash',
@@ -1408,8 +1389,8 @@ const getReadTransformFuncs = (t: MichelsonType): ReadTransformFuncs => {
           }
           const type =
             slhdsaSignatureTypes[bytes.length] ??
-            (bytes.length === 5170
-              ? 'FAESTSignature'
+            (bytes.length === 584
+              ? 'BLS48_581Signature'
               : bytes.length === 2420
                 ? 'MLDSA44Signature'
                 : bytes.length === 96

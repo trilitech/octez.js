@@ -1,9 +1,8 @@
-import { ProhibitedActionError } from "@tezos-x/octez.js-core";
-import { HttpResponseError } from '@tezos-x/octez.js-http-utils'
-import { CONFIGS } from "../config";
+import { HttpResponseError } from '@tezos-x/octez.js-http-utils';
+import { CONFIGS } from '../config';
 import { commonCases, tallinnCases } from '../data/allTestsCases';
-import { LocalForger, ProtocolsHash } from '@tezos-x/octez.js-local-forging'
-import { TezosToolkit, Protocols } from "@tezos-x/octez.js";
+import { LocalForger, ProtocolsHash } from '@tezos-x/octez.js-local-forging';
+import { TezosToolkit, Protocols } from '@tezos-x/octez.js';
 import { rethrowInfrastructureRpcError } from '../test-helpers/rpc-error-assertions';
 
 CONFIGS().forEach(({ rpc, protocol }) => {
@@ -23,8 +22,14 @@ CONFIGS().forEach(({ rpc, protocol }) => {
     commonCases.forEach(({ name, operation, expected }) => {
       it(`Verify that .forge for local forge will return same result as for network forge for rpc: ${name} (${rpc})`, async () => {
         const localForger = new LocalForger(protocol as unknown as ProtocolsHash);
-        if (name.includes('with proof edsig(tz1)') || name.includes('with proof spsig(tz2)') || name.includes('with proof p2sig(tz3)')) {
-          await expect(async () => { await localForger.forge(operation) }).rejects.toThrow(ProhibitedActionError)
+        if (
+          name.includes('with proof edsig(tz1)') ||
+          name.includes('with proof spsig(tz2)') ||
+          name.includes('with proof p2sig(tz3)')
+        ) {
+          // The forger encodes a non-BLS proof (protocol Vienna requires one for every consensus
+          // and companion key); the protocols tested here refuse it.
+          await localForger.forge(operation);
           try {
             await Tezos.rpc.forgeOperations(operation);
             expect.fail('Expected forgeOperations to reject invalid proof operations');
@@ -44,14 +49,16 @@ CONFIGS().forEach(({ rpc, protocol }) => {
     });
 
     tallinnCases.forEach(({ name, operation }) => {
-      indexAddressProtocols(`Verify that .forge for local forge will return same result as for network forge for rpc: ${name} (${rpc})`, async () => {
-        const localForger = new LocalForger(protocol as unknown as ProtocolsHash);
-        const result = await localForger.forge(operation);
-        const rpcResult = await Tezos.rpc.forgeOperations(operation);
-        expect(result).toEqual(rpcResult);
-        expect(await localForger.parse(result)).toEqual(operation);
-      });
+      indexAddressProtocols(
+        `Verify that .forge for local forge will return same result as for network forge for rpc: ${name} (${rpc})`,
+        async () => {
+          const localForger = new LocalForger(protocol as unknown as ProtocolsHash);
+          const result = await localForger.forge(operation);
+          const rpcResult = await Tezos.rpc.forgeOperations(operation);
+          expect(result).toEqual(rpcResult);
+          expect(await localForger.parse(result)).toEqual(operation);
+        }
+      );
     });
   });
-
 });

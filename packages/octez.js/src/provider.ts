@@ -5,7 +5,6 @@ import {
   RpcClientInterface,
 } from '@tezos-x/octez.js-rpc';
 import { signOperation } from './signer/named-key-signing';
-import { proveKeyringBlsKeys } from './signer/keyring-bls-proofs';
 import { HttpResponseError } from '@tezos-x/octez.js-http-utils';
 import { Context } from './context';
 import { ForgedBytes, ParamsWithKind, RPCOperation, isOpRequireReveal } from './operations/types';
@@ -28,7 +27,6 @@ import {
   createUpdateConsensusKeyOperation,
   createUpdateCompanionKeyOperation,
   createInitAccountOperation,
-  createSetRescueKeyOperation,
 } from './contract/prepare';
 import { OpKind } from '@tezos-x/octez.js-rpc';
 import { InvalidOperationKindError } from '@tezos-x/octez.js-utils';
@@ -433,11 +431,6 @@ export abstract class Provider {
         });
       case OpKind.INIT_ACCOUNT:
         return createInitAccountOperation({
-          ...param,
-          keys: await proveKeyringBlsKeys(param.keys, this.signer),
-        });
-      case OpKind.SET_RESCUE_KEY:
-        return createSetRescueKeyOperation({
           ...param,
         });
       case OpKind.TRANSFER_TICKET:

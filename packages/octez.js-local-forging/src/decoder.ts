@@ -29,9 +29,6 @@ import {
   accountHashDecoder,
   scriptExprHashDecoder,
   saltDecoder,
-  blsProofsDecoder,
-  rescuePublicKeyDecoder,
-  rescueProofDecoder,
 } from './codec';
 import { CODEC } from './constants';
 import { scriptDecoder } from './michelson/codec';
@@ -62,7 +59,6 @@ import {
   DalPublishCommitmentSchema,
   FailingNoopSchema,
   InitAccountSchema,
-  SetRescueKeySchema,
 } from './schema/operation';
 import { Uint8ArrayConsumer } from './uint8array-consumer';
 import { toHexString } from './utils';
@@ -103,9 +99,6 @@ export const decoders: { [key: string]: Decoder } = {
   [CODEC.ACCOUNT_HASH]: accountHashDecoder,
   [CODEC.SCRIPT_EXPR_HASH]: scriptExprHashDecoder,
   [CODEC.SALT]: saltDecoder,
-  [CODEC.BLS_PROOFS]: blsProofsDecoder,
-  [CODEC.RESCUE_PUBLIC_KEY]: rescuePublicKeyDecoder,
-  [CODEC.RESCUE_PROOF]: rescueProofDecoder,
 };
 
 decoders[CODEC.OPERATION] = operationDecoder(decoders);
@@ -154,5 +147,3 @@ decoders[CODEC.OP_SET_DEPOSITS_LIMIT] = (val: Uint8ArrayConsumer) =>
   schemaDecoder(decoders)(SetDepositsLimitSchema)(val);
 decoders[CODEC.OP_INIT_ACCOUNT] = (val: Uint8ArrayConsumer) =>
   schemaDecoder(decoders)(InitAccountSchema)(val);
-decoders[CODEC.OP_SET_RESCUE_KEY] = (val: Uint8ArrayConsumer) =>
-  schemaDecoder(decoders)(SetRescueKeySchema)(val);

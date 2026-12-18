@@ -1,15 +1,18 @@
 import { statefulAccounts as fixture } from '../../../test-fixtures/stateful-accounts';
+import { vienna } from '../../../test-fixtures/vienna';
 import {
   addKeyParameter,
   computeAuthenticatorHash,
   computeTzaAddress,
-  isBlsPublicKey,
-  keyringBlsProofs,
+  initialKeyring,
   keyringCodeHash,
   keyringStorage,
   NamedKey,
   packUpgradeConsent,
   removeKeyParameter,
+  keyProofOfPossessionMessage,
+  verifyKeyProof,
+  RESCUE_KEY_NAME,
   rescueKeyProofMessage,
   setKeysParameter,
   UPGRADER_ADDRESS,
@@ -17,30 +20,17 @@ import {
   upgradeParameter,
   validateKeyName,
   validateKeyring,
-  verifyLmsSignature,
   verifyRescueKeyProof,
   verifyUpgradeConsent,
+  b58Encode,
+  PrefixV2,
 } from '../src/octez.js-utils';
 
-type Transaction = {
-  destination: string;
-  amount: string;
-  parameters: { entrypoint: string; value: unknown };
-};
 type InitAccount = { authenticator_code_hash: string; initial_storage: unknown; salt: string };
-type SetRescueKey = { source: string; public_key: string; proof: string };
 
 const toKeys = (keyring: { name: string; public_key: string }[]): NamedKey[] =>
   keyring.map(({ name, public_key }) => ({ name, publicKey: public_key }));
-const [upgradeCall] = fixture.operations.upgrade.contents as unknown as Transaction[];
-const [initAccount, initRescueKey] = fixture.operations.initAccount.contents as unknown as [
-  InitAccount,
-  SetRescueKey,
-];
-const [setRescueKey] = fixture.operations.setRescueKey.contents as unknown as SetRescueKey[];
-const upgradeProof = (
-  upgradeCall.parameters.value as { args: [unknown, { args: [{ bytes: string }] }] }
-).args[1].args[0].bytes;
+const [initAccount] = fixture.operations.initAccount.contents as unknown as [InitAccount];
 
 describe('keyrings and tza accounts: Octez reference vectors', () => {
   it('computes the code hash of the keyring', () => {
@@ -51,12 +41,10 @@ describe('keyrings and tza accounts: Octez reference vectors', () => {
     expect(keyringStorage(toKeys(fixture.tzaAccount.keyring))).toEqual(initAccount.initial_storage);
   });
 
-  it.each([
-    ['an upgraded account', fixture.upgraded.keyring, fixture.upgraded.authenticatorHash],
-    ['an account with four keys', fixture.afterKeys.keyring, fixture.afterKeys.authenticatorHash],
-    ['a tza account', fixture.tzaAccount.keyring, fixture.tzaAccount.authenticatorHash],
-  ])('computes the authenticator hash of %s', (_, keyring, hash) => {
-    expect(computeAuthenticatorHash(toKeys(keyring))).toBe(hash);
+  it('computes the authenticator hash of an upgraded account of Viennanet, all 32 bytes', () => {
+    expect(computeAuthenticatorHash(toKeys([...vienna.upgrade.keyring]))).toBe(
+      vienna.upgrade.authenticatorHash
+    );
   });
 
   it('computes the address of a tza account from its keyring and salt', () => {
@@ -91,91 +79,99 @@ describe('keyrings and tza accounts: Octez reference vectors', () => {
     ).toThrow();
   });
 
-  it('builds the parameters of the keyring entrypoints as octez-client', () => {
-    const [addKey] = fixture.operations.addKey.contents as unknown as Transaction[];
-    const [removeKey] = fixture.operations.removeKey.contents as unknown as Transaction[];
-    const [setKeys] = fixture.operations.setKeys.contents as unknown as Transaction[];
-    expect(addKeyParameter({ name: 'second', publicKey: fixture.keys.second.publicKey })).toEqual(
-      addKey.parameters
-    );
-    expect(removeKeyParameter('mldsa')).toEqual(removeKey.parameters);
+  // Protocol Vienna: every key enters the keyring with its proof of possession, bound to the
+  // account and the chain. The %add_key a Viennanet node applied, rebuilt.
+  it('builds the parameters of the keyring entrypoints as Vienna', () => {
+    const op = vienna.namedKey.addKey;
+    const [call] = op.contents as unknown as Transaction[];
+    const value = call.parameters!.value as {
+      args: [{ string: string }, { args: [{ string: string }, { string: string }] }];
+    };
+    const [name, [publicKey, proof]] = [
+      value.args[0].string,
+      value.args[1].args.map((a) => a.string),
+    ];
+    expect(addKeyParameter({ name, publicKey, proof })).toEqual(call.parameters);
+    expect(call.destination).toBe(call.source);
+    expect(call.amount).toBe('0');
     expect(
-      setKeysParameter([
-        { name: 'default', publicKey: fixture.keys.bootstrap1.publicKey },
-        { name: 'second', publicKey: fixture.keys.second.publicKey },
-      ])
-    ).toEqual(setKeys.parameters);
-    // A keyring entrypoint is a call of the account to itself, of 0 tez.
-    for (const call of [addKey, removeKey, setKeys]) {
-      expect(call.destination).toBe(fixture.keys.bootstrap1.publicKeyHash);
-      expect(call.amount).toBe('0');
+      verifyKeyProof({ chainId: vienna.provenance.chainId, account: call.source, publicKey, proof })
+    ).toBe(true);
+    expect(
+      verifyKeyProof({
+        chainId: vienna.provenance.chainId,
+        account: vienna.upgrade.account,
+        publicKey,
+        proof,
+      })
+    ).toBe(false);
+    expect(removeKeyParameter('second')).toEqual({
+      entrypoint: 'remove_key',
+      value: { string: 'second' },
+    });
+    // %set_keys takes the same entries, each with its proof.
+    expect(setKeysParameter([{ name: 'default', publicKey, proof }])).toEqual({
+      entrypoint: 'set_keys',
+      value: [call.parameters!.value].map((v) => ({
+        ...(v as object),
+        args: [{ string: 'default' }, (v as { args: unknown[] }).args[1]],
+      })),
+    });
+    // No proof, or a proof of another scheme, is refused.
+    expect(() => addKeyParameter({ name, publicKey })).toThrow(/proof of possession/);
+    expect(() => addKeyParameter({ name, publicKey, proof: vienna.slhdsa.signature })).toThrow(
+      /not a signature of its scheme/
+    );
+  });
+
+  // The tza account created on Viennanet (vienna.tza): its Init_account's keyring with the
+  // proofs, the address and hash it commits to without them.
+  const { init, account, authenticatorHash } = vienna.tza;
+  const [created] = init.contents as unknown as [
+    InitAccount & {
+      initial_keyring: { args: [{ string: string }, { args: { bytes: string }[] }] }[];
+    },
+  ];
+  const proofPrefix = [PrefixV2.Ed25519Signature, PrefixV2.SLHDSASignature];
+  const provenKeys: NamedKey[] = vienna.tza.keyring.map(({ name, public_key }, i) => ({
+    name,
+    publicKey: public_key,
+    proof: b58Encode(created.initial_keyring[i].args[1].args[1].bytes, proofPrefix[i]),
+  }));
+
+  it('builds the initial keyring of an Init_account as Viennanet', () => {
+    expect(initialKeyring(provenKeys)).toEqual(created.initial_keyring);
+    expect(computeTzaAddress(provenKeys, created.salt)).toBe(account);
+    expect(computeAuthenticatorHash(provenKeys)).toBe(authenticatorHash);
+    for (const { publicKey, proof } of provenKeys) {
+      expect(
+        verifyKeyProof({ chainId: vienna.provenance.chainId, account, publicKey, proof: proof! })
+      ).toBe(true);
     }
   });
 
-  // The proof of possession which octez-client signs for the BLS key (as for a tz4 reveal).
-  const [initAccountBls] = fixture.operations.initAccountBls.contents as unknown as [
-    InitAccount & { bls_proofs: string[] },
-  ];
-  const blsKey: NamedKey = {
-    name: 'bls',
-    publicKey: fixture.keys.bls.publicKey,
-    blsProof: initAccountBls.bls_proofs[0],
-  };
-
-  it('gives a BLS key to the keyring entrypoints with its proof, as octez-client', () => {
-    const [addKey] = fixture.operations.addKeyBls.contents as unknown as Transaction[];
-    const [setKeys] = fixture.operations.setKeysBls.contents as unknown as Transaction[];
-    expect(addKeyParameter(blsKey)).toEqual(addKey.parameters);
-    expect(
-      setKeysParameter([
-        { name: 'default', publicKey: fixture.keys.bootstrap1.publicKey },
-        blsKey,
-        { name: 'second', publicKey: fixture.keys.second.publicKey },
-      ])
-    ).toEqual(setKeys.parameters);
-    // The keyring refuses a BLS key without proof, and a proof of another key.
-    const { blsProof: _, ...withoutProof } = blsKey;
-    expect(() => addKeyParameter(withoutProof)).toThrow(/proof of possession/);
-    expect(() =>
-      addKeyParameter({ ...blsKey, name: 'second', publicKey: fixture.keys.second.publicKey })
-    ).toThrow(/not a BLS key/);
-    expect(() => addKeyParameter({ ...blsKey, blsProof: fixture.signatures.mldsa })).toThrow();
-  });
-
-  it('lists the BLS proofs of an Init_account in the order of the keys', () => {
-    const keys: NamedKey[] = [
-      { name: 'default', publicKey: fixture.keys.second.publicKey },
-      blsKey,
-    ];
-    expect(keyringBlsProofs(keys)).toEqual(initAccountBls.bls_proofs);
-    expect(keyringBlsProofs(toKeys(fixture.tzaAccount.keyring))).toEqual([]);
-    expect(initAccount).toMatchObject({ bls_proofs: [] });
-    // The proofs are not part of the address or of the keyring.
-    expect(computeTzaAddress(keys, fixture.tzaAccount3.salt)).toBe(fixture.tzaAccount3.address);
-    expect(keyringStorage(keys)).toEqual(initAccountBls.initial_storage);
-    expect(isBlsPublicKey(fixture.keys.bls.publicKey)).toBe(true);
-    expect(isBlsPublicKey(fixture.keys.second.publicKey)).toBe(false);
-    expect(() => keyringBlsProofs([keys[0], { ...blsKey, blsProof: undefined }])).toThrow(
+  it('refuses an initial keyring without its proofs or without an SLH-DSA rescue key', () => {
+    expect(() => initialKeyring([provenKeys[0], { ...provenKeys[1], proof: undefined }])).toThrow(
       /proof of possession/
     );
+    expect(() => initialKeyring([provenKeys[0]])).toThrow(/rescue_key/);
+    expect(() =>
+      initialKeyring([provenKeys[0], { ...provenKeys[0], name: RESCUE_KEY_NAME }])
+    ).toThrow(/SLH-DSA/);
   });
 });
 
-describe('the upgrade of an account: Octez reference vectors', () => {
-  const params = {
-    account: fixture.consent.account,
-    chainId: fixture.chainId,
-    rescuePublicKey: fixture.consent.rescuePublicKey,
-  };
+describe('the upgrade of an account: the upgrade of Viennanet', () => {
+  const u = vienna.upgrade;
+  const params = { account: u.account, chainId: u.chainId, rescuePublicKey: u.rescuePublicKey };
 
-  it('builds the consent statement and its packed bytes', () => {
-    expect(upgradeConsentStatement(params)).toBe(fixture.consent.statement);
-    expect(packUpgradeConsent(params)).toBe(fixture.consent.packed);
+  it('builds the acknowledgment statement and its packed bytes', () => {
+    expect(upgradeConsentStatement(params)).toBe(u.statement);
+    expect(packUpgradeConsent(params)).toBe(u.packedStatement);
   });
 
-  it('verifies the consent signed by the key of the account', () => {
-    const { publicKey } = fixture.keys.bootstrap1;
-    const { signature } = fixture.consent;
+  it('verifies the acknowledgment signed by the key of the account', () => {
+    const { publicKey, acknowledgment: signature } = u;
     expect(verifyUpgradeConsent({ ...params, publicKey, signature })).toBe(true);
     expect(
       verifyUpgradeConsent({ ...params, chainId: 'NetXdQprcVkpaWU', publicKey, signature })
@@ -183,7 +179,7 @@ describe('the upgrade of an account: Octez reference vectors', () => {
     expect(
       verifyUpgradeConsent({
         ...params,
-        rescuePublicKey: fixture.rescueKeys.rescue2,
+        rescuePublicKey: vienna.slhdsa.publicKey,
         publicKey,
         signature,
       })
@@ -194,25 +190,28 @@ describe('the upgrade of an account: Octez reference vectors', () => {
     ).toBe(false);
   });
 
-  it('builds the call to the upgrader as octez-client', () => {
-    expect(upgradeCall.destination).toBe(UPGRADER_ADDRESS);
-    expect(upgradeCall.amount).toBe('0');
+  it('builds the call to the upgrader which Viennanet applied', () => {
     expect(
       upgradeParameter({
-        rescuePublicKey: fixture.consent.rescuePublicKey,
-        rescueProof: upgradeProof,
-        consent: fixture.consent.signature,
+        rescuePublicKey: u.rescuePublicKey,
+        rescueProof: u.rescueProof,
+        consent: u.acknowledgment,
       })
-    ).toEqual(upgradeCall.parameters);
+    ).toEqual(u.parameter);
+    expect(u.keyring).toEqual([
+      { name: 'default', public_key: u.publicKey },
+      { name: RESCUE_KEY_NAME, public_key: u.rescuePublicKey },
+    ]);
+    expect(UPGRADER_ADDRESS).toBe('KT1UpgradeToStatefuLAccountNow2YZN5k');
   });
 
-  it('refuses a rescue key or a proof of the wrong format', () => {
-    expect(() => upgradeConsentStatement({ ...params, rescuePublicKey: '00' })).toThrow();
+  it('refuses a rescue key or a proof which is not SLH-DSA', () => {
+    expect(() => upgradeConsentStatement({ ...params, rescuePublicKey: u.publicKey })).toThrow();
     expect(() =>
       upgradeParameter({
-        rescuePublicKey: fixture.consent.rescuePublicKey,
-        rescueProof: upgradeProof.slice(2),
-        consent: fixture.consent.signature,
+        rescuePublicKey: u.rescuePublicKey,
+        rescueProof: u.acknowledgment,
+        consent: u.acknowledgment,
       })
     ).toThrow();
     expect(() =>
@@ -220,77 +219,47 @@ describe('the upgrade of an account: Octez reference vectors', () => {
     ).toThrow();
   });
 
-  it('refuses the hash of a post-quantum key, which is no account (tz5, tz6, tz7)', () => {
-    for (const account of [
-      fixture.keys.mldsa.publicKeyHash,
-      fixture.slhdsaKeys['sha2-128s'].publicKeyHash,
-      fixture.keys.faest.publicKeyHash,
-    ]) {
+  it('refuses the hash of a post-quantum key, which is no account (tz5, tz6)', () => {
+    for (const account of [fixture.keys.mldsa.publicKeyHash, vienna.slhdsa.publicKeyHash]) {
       expect(() => upgradeConsentStatement({ ...params, account })).toThrow();
     }
   });
 });
 
-describe('rescue keys: proofs of possession of Octez', () => {
-  const proofs: [string, { account: string; rescuePublicKey: string; proof: string }][] = [
-    [
-      'the upgrade of an account',
-      {
-        account: fixture.keys.bootstrap1.publicKeyHash,
-        rescuePublicKey: fixture.rescueKeys.rescue1,
-        proof: upgradeProof,
-      },
-    ],
-    [
-      'the creation of a tza account',
-      {
-        account: initRescueKey.source,
-        rescuePublicKey: initRescueKey.public_key,
-        proof: initRescueKey.proof,
-      },
-    ],
-    [
-      'Set_rescue_key',
-      {
-        account: setRescueKey.source,
-        rescuePublicKey: setRescueKey.public_key,
-        proof: setRescueKey.proof,
-      },
-    ],
-  ];
+describe('rescue keys: the proof of possession of the upgrade of Viennanet', () => {
+  const u = vienna.upgrade;
+  const proof = {
+    chainId: u.chainId,
+    account: u.account,
+    rescuePublicKey: u.rescuePublicKey,
+    proof: u.rescueProof,
+  };
 
-  it.each(proofs)('verifies the proof of %s', (_, proof) => {
-    expect(verifyRescueKeyProof({ chainId: fixture.chainId, ...proof })).toBe(true);
+  it('verifies the proof which Viennanet accepted', () => {
+    expect(verifyRescueKeyProof(proof)).toBe(true);
   });
 
-  it.each(proofs)('refuses the proof of %s for another chain, account or message', (_, proof) => {
-    expect(verifyRescueKeyProof({ chainId: 'NetXdQprcVkpaWU', ...proof })).toBe(false);
-    expect(
-      verifyRescueKeyProof({
-        chainId: fixture.chainId,
-        ...proof,
-        account: fixture.keys.second.publicKeyHash,
-      })
-    ).toBe(false);
-    const flipped =
-      proof.proof.slice(0, 100) + (proof.proof[100] === '0' ? '1' : '0') + proof.proof.slice(101);
-    expect(verifyRescueKeyProof({ chainId: fixture.chainId, ...proof, proof: flipped })).toBe(
+  it('refuses it for another chain, account or key', () => {
+    expect(verifyRescueKeyProof({ ...proof, chainId: 'NetXdQprcVkpaWU' })).toBe(false);
+    expect(verifyRescueKeyProof({ ...proof, account: fixture.keys.second.publicKeyHash })).toBe(
       false
     );
+    expect(verifyRescueKeyProof({ ...proof, rescuePublicKey: vienna.slhdsa.publicKey })).toBe(
+      false
+    );
+    expect(verifyRescueKeyProof({ ...proof, proof: vienna.slhdsa.signature })).toBe(false);
   });
 
-  it('binds the message to the chain, the account and the key', () => {
-    const message = rescueKeyProofMessage({
-      chainId: fixture.chainId,
-      account: initRescueKey.source,
-      rescuePublicKey: initRescueKey.public_key,
-    });
-    expect(Buffer.from(message, 'hex').subarray(0, 36).toString()).toBe(
-      'Tezos rescue key proof of possession'
+  it('binds the message to the chain, the account and the key, as any key entering a keyring', () => {
+    const message = rescueKeyProofMessage(proof);
+    expect(message).toBe(keyProofOfPossessionMessage({ ...proof, publicKey: u.rescuePublicKey }));
+    expect(Buffer.from(message, 'hex').subarray(0, 25).toString()).toBe(
+      'Tezos proof of possession'
     );
-    // The domain, the chain (4 bytes), the account (21 bytes, tag 0xff for tza), the key.
-    expect(message.length / 2).toBe(36 + 4 + 21 + 56);
-    expect(message.slice(80, 82)).toBe('ff');
-    expect(verifyLmsSignature(initRescueKey.public_key, initRescueKey.proof, message)).toBe(true);
+    // The label, the chain (4 bytes), the account (21 bytes, tag 0x00 for tz1), the key (tag 5
+    // and 32 bytes).
+    expect(message.length / 2).toBe(25 + 4 + 21 + 33);
+    expect(message.slice(58, 60)).toBe('00');
+    expect(message.slice(100, 102)).toBe('05');
   });
 });

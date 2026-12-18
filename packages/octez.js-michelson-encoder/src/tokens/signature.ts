@@ -22,7 +22,11 @@ import { BaseTokenSchema } from '../schema/types';
  */
 export class SignatureValidationError extends TokenValidationError {
   name = 'SignatureValidationError';
-  constructor(public value: any, public token: SignatureToken, message: string) {
+  constructor(
+    public value: any,
+    public token: SignatureToken,
+    message: string
+  ) {
     super(value, token, message);
   }
 }
@@ -52,8 +56,8 @@ export class SignatureToken extends ComparableToken {
       if (val.bytes.length === 4840) {
         return b58Encode(val.bytes, PrefixV2.MLDSA44Signature);
       }
-      if (val.bytes.length === 10340) {
-        return b58Encode(val.bytes, PrefixV2.FAESTSignature);
+      if (val.bytes.length === 1168) {
+        return b58Encode(val.bytes, PrefixV2.BLS48_581Signature);
       }
       const slhdsa = slhdsaSignaturePrefixes[val.bytes.length / 2];
       if (slhdsa !== undefined) {

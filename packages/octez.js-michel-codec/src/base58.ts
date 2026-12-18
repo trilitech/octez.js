@@ -266,6 +266,11 @@ export function decodeBase58Check(src: string): number[] {
   return data;
 }
 
+/** The Base58Check checksum of `data`: the first four bytes of its double SHA-256. */
+export function base58Checksum(data: number[] | Uint8Array): number[] {
+  return sha256(sha256(data)).slice(0, 4);
+}
+
 export function encodeBase58Check(src: number[] | Uint8Array): string {
   const sum = sha256(sha256(src));
   return encodeBase58([...src, ...sum.slice(0, 4)]);

@@ -53,7 +53,6 @@ export { RpcForger } from './forger/rpc-forger';
 export * from './operations';
 export { OperationBatch } from './batch/rpc-batch-provider';
 export { StatefulAccountSigner } from './signer/stateful-account-signer';
-export { proveKeyringBlsKeys } from './signer/keyring-bls-proofs';
 export {
   NamedKeySigning,
   OperationSigning,

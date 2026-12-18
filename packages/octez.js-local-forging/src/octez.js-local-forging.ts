@@ -71,9 +71,6 @@ export class LocalForger implements Forger {
           continue;
         } else if (content.kind === 'reveal' && diff[0] === 'proof') {
           continue;
-        } else if (content.kind === 'init_account' && diff[0] === 'bls_proofs') {
-          // No BLS key in the keyring: the empty list.
-          continue;
         } else {
           throw new InvalidOperationSchemaError(content, `missing properties "${diff.join(', ')}"`);
         }

@@ -8,8 +8,8 @@ export * from './derivation-tools';
 export * from './helpers';
 export { InvalidPassphraseError, InvalidMnemonicError } from './errors';
 export { PublicKey } from './key-interface';
-export { FAESTPublicKey } from './faest-key';
-export { SLHDSAPublicKey } from './slhdsa-key';
+export { BLS48Key, BLS48PublicKey } from './bls48-key';
+export { SLHDSAKey, SLHDSAPublicKey } from './slhdsa-key';
 
 export { mnemonicToEntropy } from './mnemonic';
 export { entropyToMnemonic } from './mnemonic';

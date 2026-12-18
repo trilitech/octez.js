@@ -11,15 +11,9 @@
 
 import { Buffer } from 'buffer';
 import { PrefixV2, prefixV2, payloadLength } from './constants';
-import {
-  isConsistentSLHDSAKey,
-  slhdsaParameterSetOfTag,
-  slhdsaPublicKeyPrefix,
-  slhdsaPublicKeyPrefixes,
-  slhdsaSecretKeyPrefixes,
-  slhdsaSignaturePrefixes,
-} from './slhdsa';
+import { SLHDSA_SHA2_128S, slhdsaSignaturePrefixes } from './slhdsa';
 import { blake2b } from '@noble/hashes/blake2.js';
+import { sha256 } from '@noble/hashes/sha2.js';
 import bs58check from 'bs58check';
 import BigNumberJs from 'bignumber.js';
 type BigNumber = InstanceType<typeof BigNumberJs>;
@@ -43,7 +37,7 @@ export const addressPrefixes = [
   PrefixV2.BLS12_381PublicKeyHash,
   PrefixV2.MLDSA44PublicKeyHash,
   PrefixV2.SLHDSAPublicKeyHash,
-  PrefixV2.FAESTPublicKeyHash,
+  PrefixV2.BLS48_581PublicKeyHash,
   PrefixV2.TzaAccountHash,
   PrefixV2.ContractHash,
   PrefixV2.SmartRollupHash,
@@ -59,8 +53,8 @@ export const publicKeyPrefixes = [
   PrefixV2.Ed25519PublicKey,
   PrefixV2.BLS12_381PublicKey,
   PrefixV2.MLDSA44PublicKey,
-  PrefixV2.FAESTPublicKey,
-  ...slhdsaPublicKeyPrefixes,
+  PrefixV2.BLS48_581PublicKey,
+  PrefixV2.SLHDSAPublicKey,
 ];
 
 /**
@@ -73,14 +67,15 @@ export const publicKeyHashPrefixes = [
   PrefixV2.BLS12_381PublicKeyHash,
   PrefixV2.MLDSA44PublicKeyHash,
   PrefixV2.SLHDSAPublicKeyHash,
-  PrefixV2.FAESTPublicKeyHash,
+  PrefixV2.BLS48_581PublicKeyHash,
 ];
 
 /**
  * list of prefixes that can be used to decode an account hash: the source of a manager
  * operation, or the address of a user account (a public key hash, or a tza account hash).
- * As in Octez, the hashes of FAEST (tz7) and SLH-DSA (tz6) keys decode, although the protocol
- * refuses to credit such accounts: these keys only live in the keyrings of stateful accounts.
+ * As in Octez, the hashes of BLS48-581 (tz7) and SLH-DSA (tz6) keys decode, although Vienna
+ * refuses to credit such accounts (tz7 accounts wait for the `tz7_account_enable` constant): SLH-DSA
+ * keys only live in the keyrings of stateful accounts, BLS48-581 keys there and as consensus keys.
  */
 export const accountHashPrefixes = [...publicKeyHashPrefixes, PrefixV2.TzaAccountHash];
 
@@ -93,18 +88,16 @@ export const signaturePrefixes = [
   PrefixV2.Ed25519Signature,
   PrefixV2.BLS12_381Signature,
   PrefixV2.MLDSA44Signature,
-  PrefixV2.FAESTSignature,
+  PrefixV2.BLS48_581Signature,
   ...Object.values(slhdsaSignaturePrefixes),
   PrefixV2.GenericSignature,
 ];
 
 /**
- * The Base58Check encodings which are cut in several parts (see {@link b58Encode}): FAEST (5170
- * bytes) and SLH-DSA (7856 to 49856 bytes) signatures are too long to be decoded cheaply in one
- * piece.
+ * The Base58Check encodings which are cut in several parts (see {@link b58Encode}): SLH-DSA
+ * signatures (7856 bytes) are too long to be decoded cheaply in one piece.
  */
 const multipartChunkLength: Partial<Record<PrefixV2, number>> = {
-  [PrefixV2.FAESTSignature]: 1024,
   ...Object.fromEntries(Object.values(slhdsaSignaturePrefixes).map((p) => [p, 1024])),
 };
 
@@ -113,9 +106,16 @@ const multipartChunkLength: Partial<Record<PrefixV2, number>> = {
  */
 export const MULTIPART_SEPARATOR = '.';
 
+// The checksum of a whole multipart value (its prefix and payload), as Base58Check computes it:
+// the first four bytes of its double SHA-256.
+function wholeValueChecksum(value: Uint8Array): Uint8Array {
+  return sha256(sha256(value)).slice(0, 4);
+}
+
 function multipartChunkSizes(pre: PrefixV2, chunkLength: number): number[] {
   const sizes: number[] = [];
-  let remaining = prefixV2[pre].length + payloadLength[pre];
+  // The prefix, the payload and the checksum of the whole value (see b58Encode).
+  let remaining = prefixV2[pre].length + payloadLength[pre] + 4;
   while (remaining > 0) {
     const size = Math.min(chunkLength, remaining);
     sizes.push(size);
@@ -150,8 +150,12 @@ function b58DecodeMultipart(src: string): [Uint8Array, PrefixV2] {
       offset += chunk.length;
     }
     const pre = prefixV2[p];
-    if (buf.slice(0, pre.length).every((v, i) => v == pre[i])) {
-      return [buf.slice(pre.length), p];
+    const value = buf.slice(0, buf.length - 4);
+    if (!wholeValueChecksum(value).every((v, i) => v === buf[value.length + i])) {
+      throw new ParameterValidationError(ValidationResult.INVALID_CHECKSUM);
+    }
+    if (value.slice(0, pre.length).every((v, i) => v == pre[i])) {
+      return [value.slice(pre.length), p];
     }
   }
   throw new ParameterValidationError(ValidationResult.NO_PREFIX_MATCHED);
@@ -243,13 +247,6 @@ export function b58DecodeAndCheckPrefix<T extends readonly PrefixV2[]>(
       if (allowed !== undefined && allowed.indexOf(p) < 0) {
         throw new ParameterValidationError(ValidationResult.PREFIX_NOT_ALLOWED);
       }
-      if (
-        (slhdsaPublicKeyPrefixes.includes(p) || slhdsaSecretKeyPrefixes.includes(p)) &&
-        !isConsistentSLHDSAKey(p, buf.slice(pre.length))
-      ) {
-        // An SLH-DSA key of a parameter set of another security category than its prefix.
-        throw new ParameterValidationError(ValidationResult.INVALID_ENCODING);
-      }
       if (payloadOnly) {
         return buf.slice(pre.length);
       } else {
@@ -288,12 +285,10 @@ export function b58DecodePublicKey(value: string, fmt?: 'hex' | 'array'): Uint8A
     case PrefixV2.MLDSA44PublicKey:
       tag = 4;
       break;
-    case PrefixV2.FAESTPublicKey:
-      tag = 6;
+    case PrefixV2.BLS48_581PublicKey:
+      tag = 7;
       break;
-    case PrefixV2.SLHDSA1PublicKey:
-    case PrefixV2.SLHDSA3PublicKey:
-    case PrefixV2.SLHDSA5PublicKey:
+    case PrefixV2.SLHDSAPublicKey:
       tag = 5;
       break;
     default:
@@ -338,8 +333,8 @@ export function b58DecodePublicKeyHash(value: string, fmt?: 'hex' | 'array'): Ui
     case PrefixV2.MLDSA44PublicKeyHash:
       tag = 4;
       break;
-    case PrefixV2.FAESTPublicKeyHash:
-      tag = 6;
+    case PrefixV2.BLS48_581PublicKeyHash:
+      tag = 7;
       break;
     case PrefixV2.SLHDSAPublicKeyHash:
       tag = 5;
@@ -458,8 +453,8 @@ export function b58DecodeAddress(value: string, fmt?: 'hex' | 'array'): Uint8Arr
       case PrefixV2.MLDSA44PublicKeyHash:
         tag = 4;
         break;
-      case PrefixV2.FAESTPublicKeyHash:
-        tag = 6;
+      case PrefixV2.BLS48_581PublicKeyHash:
+        tag = 7;
         break;
       case PrefixV2.SLHDSAPublicKeyHash:
         tag = 5;
@@ -510,13 +505,10 @@ export function getPkhfromPk(publicKey: string): string {
     case PrefixV2.MLDSA44PublicKey:
       pkhPre = PrefixV2.MLDSA44PublicKeyHash;
       break;
-    case PrefixV2.FAESTPublicKey:
-      pkhPre = PrefixV2.FAESTPublicKeyHash;
+    case PrefixV2.BLS48_581PublicKey:
+      pkhPre = PrefixV2.BLS48_581PublicKeyHash;
       break;
-    case PrefixV2.SLHDSA1PublicKey:
-    case PrefixV2.SLHDSA3PublicKey:
-    case PrefixV2.SLHDSA5PublicKey:
-      // The hash covers the tag of the parameter set.
+    case PrefixV2.SLHDSAPublicKey:
       pkhPre = PrefixV2.SLHDSAPublicKeyHash;
       break;
     default:
@@ -542,11 +534,16 @@ export function b58Encode(value: string | Uint8Array, pre: PrefixV2): string {
   if (chunkLength === undefined) {
     return bs58check.encode(n);
   }
-  // Multipart Base58Check, as Octez: the prefix and the payload are cut in parts of the chunk
-  // length, each part is Base58Check encoded, and the parts are joined with '.'.
+  // Multipart Base58Check, as Octez: the checksum of the whole value is appended to the prefix
+  // and the payload, the result is cut in parts of the chunk length, each part is Base58Check
+  // encoded, and the parts are joined with '.'. The checksum binds the parts together, since the
+  // checksum of a part does not cover its position.
+  const whole = new Uint8Array(n.length + 4);
+  whole.set(n);
+  whole.set(wholeValueChecksum(n), n.length);
   const parts: string[] = [];
-  for (let offset = 0; offset < n.length; offset += chunkLength) {
-    parts.push(bs58check.encode(n.slice(offset, offset + chunkLength)));
+  for (let offset = 0; offset < whole.length; offset += chunkLength) {
+    parts.push(bs58check.encode(whole.slice(offset, offset + chunkLength)));
   }
   return parts.join(MULTIPART_SEPARATOR);
 }
@@ -582,16 +579,15 @@ export function encodeKey(value: string | Uint8Array): string {
     case 4:
       pre = PrefixV2.MLDSA44PublicKey;
       break;
-    case 6:
-      pre = PrefixV2.FAESTPublicKey;
+    case 7:
+      pre = PrefixV2.BLS48_581PublicKey;
       break;
     case 5: {
-      // The tag of the parameter set, then the FIPS 205 key, whose length the tag determines.
-      const p = slhdsaParameterSetOfTag(buf[1]);
-      if (p === undefined || buf.length < 2 + p.publicKeySize) {
+      // An SLH-DSA-SHA2-128s key: the FIPS 205 key behind the tag.
+      if (buf.length < 1 + SLHDSA_SHA2_128S.publicKeySize) {
         throw new Error('invalid SLH-DSA public key');
       }
-      return b58Encode(buf.slice(1, 2 + p.publicKeySize), slhdsaPublicKeyPrefix(p));
+      return b58Encode(buf.slice(1, 1 + SLHDSA_SHA2_128S.publicKeySize), PrefixV2.SLHDSAPublicKey);
     }
     default:
       throw new Error('invalid address format');
@@ -630,8 +626,8 @@ export function encodeKeyHash(value: string | Uint8Array): string {
     case 4:
       pre = PrefixV2.MLDSA44PublicKeyHash;
       break;
-    case 6:
-      pre = PrefixV2.FAESTPublicKeyHash;
+    case 7:
+      pre = PrefixV2.BLS48_581PublicKeyHash;
       break;
     case 5:
       pre = PrefixV2.SLHDSAPublicKeyHash;

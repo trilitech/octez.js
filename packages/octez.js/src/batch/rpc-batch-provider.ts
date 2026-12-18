@@ -18,7 +18,6 @@ import {
   UpdateConsensusKeyParams,
   UpdateCompanionKeyParams,
   InitAccountParams,
-  SetRescueKeyParams,
 } from '../operations/types';
 import { OpKind } from '@tezos-x/octez.js-rpc';
 import { isOpWithFee } from '../operations/types';
@@ -198,9 +197,9 @@ export class OperationBatch extends Provider {
 
   /**
    *
-   * Add an Init_account operation, which creates a tza account (protocol Alpha onwards). It must be
-   * the first operation of the batch, which must also set the rescue key of the account
-   * (withSetRescueKey). The signer must hold a key of the keyring (by default, "default").
+   * Add an Init_account operation, which creates a tza account (protocol Vienna). It must be the
+   * first operation of the batch, which a key of the keyring it installs signs by name (by default,
+   * "default"): the signer must hold it.
    *
    * @param params InitAccount operation parameter
    */
@@ -209,18 +208,6 @@ export class OperationBatch extends Provider {
       throw new ProhibitedActionError('An Init_account is the first operation of its batch');
     }
     this.operations.push({ kind: OpKind.INIT_ACCOUNT, ...params });
-    return this;
-  }
-
-  /**
-   *
-   * Add a Set_rescue_key operation to the batch: it sets the rescue key of a stateful account (a
-   * batch which creates a tza account must set it). Protocol Alpha onwards.
-   *
-   * @param params SetRescueKey operation parameter
-   */
-  withSetRescueKey(params: SetRescueKeyParams) {
-    this.operations.push({ kind: OpKind.SET_RESCUE_KEY, ...params });
     return this;
   }
 
@@ -311,9 +298,6 @@ export class OperationBatch extends Provider {
           break;
         case OpKind.INIT_ACCOUNT:
           this.withInitAccount(param);
-          break;
-        case OpKind.SET_RESCUE_KEY:
-          this.withSetRescueKey(param);
           break;
         case OpKind.TRANSFER_TICKET:
           this.withTransferTicket(param);
