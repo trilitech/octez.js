@@ -60,6 +60,13 @@ export interface NamedKey {
    * not part of the keyring, of its authenticator hash or of a tza address.
    */
   blsProof?: string;
+  /**
+   * Its proof of possession for the account on the chain (protocol Vienna): the key's signature
+   * of {@link keyProofOfPossessionMessage}, plainly for every key but BLS, which signs it as a
+   * proof of possession. Every key given to `%set_keys` or `%add_key` comes with one. It is not
+   * part of the keyring, of its authenticator hash or of a tza address.
+   */
+  proof?: string;
 }
 
 /** Whether a public key is a BLS key, which enters a keyring with a proof of possession. */
@@ -98,21 +105,53 @@ export function keyringBlsProofs(keys: NamedKey[]): string[] {
   return keys.map(checkedBlsProof).filter((proof): proof is string => proof !== undefined);
 }
 
-// An entry given to %set_keys or %add_key: `Pair name (Pair key bls_proof)`, of type
-// `pair (string %name) (key %key) (option %bls_proof signature)`, as octez-client writes it.
+// The signature prefixes of the proofs of each kind of key: a 64-byte signature may also be a
+// generic `sig...`, whose scheme its binary form omits, as Vienna's `keyring_proof_has_key_scheme`.
+const proofPrefixOfKey: [PrefixV2, PrefixV2][] = [
+  [PrefixV2.Ed25519PublicKey, PrefixV2.Ed25519Signature],
+  [PrefixV2.Secp256k1PublicKey, PrefixV2.Secp256k1Signature],
+  [PrefixV2.P256PublicKey, PrefixV2.P256Signature],
+  [PrefixV2.BLS12_381PublicKey, PrefixV2.BLS12_381Signature],
+  [PrefixV2.MLDSA44PublicKey, PrefixV2.MLDSA44Signature],
+  [PrefixV2.SLHDSAPublicKey, PrefixV2.SLHDSASignature],
+];
+
+// The proof of a key entering a keyring by `%set_keys` or `%add_key`: required, of the key's scheme.
+function checkedProof({ name, publicKey, proof }: NamedKey): string {
+  if (proof === undefined) {
+    throw new ParameterValidationError(
+      `The key "${name}" enters the keyring with its proof of possession (proof)`,
+      ValidationResult.OTHER
+    );
+  }
+  const [, keyPrefix] = b58DecodeAndCheckPrefix(publicKey);
+  const expected = proofPrefixOfKey.find(([k]) => k === keyPrefix)?.[1];
+  const [bytes, proofPrefix] = b58DecodeAndCheckPrefix(proof, signaturePrefixes);
+  const generic64 =
+    proofPrefix === PrefixV2.GenericSignature &&
+    bytes.length === 64 &&
+    [PrefixV2.Ed25519Signature, PrefixV2.Secp256k1Signature, PrefixV2.P256Signature].includes(
+      expected as PrefixV2
+    );
+  if (expected === undefined || (proofPrefix !== expected && !generic64)) {
+    throw new ParameterValidationError(
+      `The proof of the key "${name}" is not a signature of its scheme`,
+      ValidationResult.OTHER
+    );
+  }
+  return proof;
+}
+
+// An entry given to %set_keys or %add_key: `Pair name (Pair key proof)`, of type
+// `pair (string %name) (key %key) (signature %proof_of_possession)`, as Vienna's octez-client
+// writes it (`keyring_entry_node`).
 function keyEntry(key: NamedKey): MichelsonData {
-  const proof = checkedBlsProof(key);
+  const proof = checkedProof(key);
   return {
     prim: 'Pair',
     args: [
       { string: key.name },
-      {
-        prim: 'Pair',
-        args: [
-          { string: key.publicKey },
-          proof === undefined ? { prim: 'None' } : { prim: 'Some', args: [{ string: proof }] },
-        ],
-      },
+      { prim: 'Pair', args: [{ string: key.publicKey }, { string: proof }] },
     ],
   } as MichelsonData;
 }
@@ -354,8 +393,9 @@ export function upgradeParameter({
 }
 
 /**
- * The parameter of `%set_keys`: replaces the keys of the keyring of the account. Every BLS key
- * comes with its proof of possession (`blsProof`), even if it is already in the keyring.
+ * The parameter of `%set_keys`: replaces the keys of the keyring of the account. Every key comes
+ * with its proof of possession (`proof`), even if it is already in the keyring, the rescue key
+ * included.
  */
 export function setKeysParameter(keys: NamedKey[]): EntrypointParameter {
   validateKeyring(keys);
@@ -366,8 +406,8 @@ export function setKeysParameter(keys: NamedKey[]): EntrypointParameter {
 }
 
 /**
- * The parameter of `%add_key`: adds a key (whose name must be new) at the head of the keyring. A
- * BLS key comes with its proof of possession (`blsProof`).
+ * The parameter of `%add_key`: adds a key (whose name must be new) to the keyring, with its
+ * proof of possession (`proof`).
  */
 export function addKeyParameter(key: NamedKey): EntrypointParameter {
   validateKeyName(key.name);
@@ -456,6 +496,25 @@ export function rescueKeyProofMessage({
 }): string {
   checkRescuePublicKey(rescuePublicKey);
   return keyProofOfPossessionMessage({ chainId, account, publicKey: rescuePublicKey });
+}
+
+/**
+ * Whether `proof` is a valid proof of possession of `publicKey` for an account and chain, for a
+ * key other than BLS (whose proof is a proof-of-possession signature, which this does not check).
+ */
+export function verifyKeyProof(params: {
+  chainId: string;
+  account: string;
+  publicKey: string;
+  proof: string;
+}): boolean {
+  try {
+    if (isBlsPublicKey(params.publicKey)) return false;
+    checkedProof({ name: 'key', publicKey: params.publicKey, proof: params.proof });
+    return verifySignature(keyProofOfPossessionMessage(params), params.publicKey, params.proof);
+  } catch {
+    return false;
+  }
 }
 
 const concat = (...parts: Uint8Array[]) => parts.reduce((a, b) => mergebuf(a, b));

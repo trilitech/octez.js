@@ -10,6 +10,14 @@ import { blake2b } from '@noble/hashes/blake2.js';
 const RPC = process.argv[2] ?? 'https://rpc.viennanet.teztnets.com';
 const BLOCK = `${RPC}/chains/main/blocks/head`;
 const UPGRADE = { hash: 'opR6NHnz8VXKjieG6xgEjBJFXttibuxc7AZf8GKSnxAwR1S4WVW', level: 20376 };
+// Operations of an upgraded account signed with named keys (For_auth), applied on Viennanet: an
+// %add_key with its proof, signed by `default`; a transfer signed by the Ed25519 key it added;
+// a transfer signed by an ML-DSA-44 key (whose signature has a prefix).
+const NAMED = {
+  addKey: { hash: 'ooGLP6HAzjUVnFK8V88LU4AmwY3QFkXMf7zYc7v6rxFfubatAP5', level: 22113 },
+  sendNamed: { hash: 'op158qrS1oopLq6GQhbmCvcJYoZydM7vwCKCVUprQc8b71Aujrg', level: 22115 },
+  sendMldsa: { hash: 'ooAXHLVMRVQr1jytfscFwJdUxK5bmWXj6L3KhaRkLvn57757Ch1', level: 22121 },
+};
 
 const hex = (b) => Buffer.from(b).toString('hex');
 async function rpc(path, body) {
@@ -123,6 +131,25 @@ const authenticatorHash = await rpc(
   `${RPC}/chains/main/blocks/${UPGRADE.level}/context/contracts/${call.source}/authenticator_hash`
 );
 
+// Each named-key operation as applied, with the keyring of its account just before it.
+const namedKey = {};
+for (const [name, { hash, level }] of Object.entries(NAMED)) {
+  const found = (await rpc(`${RPC}/chains/main/blocks/${level}/operations/3`)).find(
+    (o) => o.hash === hash
+  );
+  const source = found.contents[0].source;
+  namedKey[name] = {
+    hash,
+    level,
+    branch: found.branch,
+    contents: found.contents.map(({ metadata: _metadata, ...c }) => c),
+    signature: found.signature,
+    keyring: await rpc(
+      `${RPC}/chains/main/blocks/${level - 1}/context/contracts/${source}/authenticator_keys`
+    ),
+  };
+}
+
 const fixture = {
   provenance: { rpc: RPC, protocol, chainId, generator: 'scripts/generate-vienna-fixtures.mjs' },
   slhdsa: {
@@ -153,6 +180,7 @@ const fixture = {
     keyring,
     authenticatorHash,
   },
+  namedKey,
 };
 console.log(
   '// Reference vectors of protocol Vienna, from a Viennanet node and its chain. Public test keys,\n' +

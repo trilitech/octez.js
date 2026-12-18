@@ -1,4 +1,6 @@
 import { statefulAccounts as fixture } from '../../../test-fixtures/stateful-accounts';
+import { vienna } from '../../../test-fixtures/vienna';
+import { blake2b } from '@noble/hashes/blake2.js';
 import {
   encodeOperationSignature,
   forAuthSignedSuffix,
@@ -9,6 +11,7 @@ import {
 } from '../src/octez.js-local-forging';
 import {
   b58DecodeAndCheckPrefix,
+  b58Encode,
   buf2hex,
   PrefixV2,
   verifySignature,
@@ -16,15 +19,6 @@ import {
 import { NamedKeySignature, OperationContents } from '@tezos-x/octez.js-rpc';
 
 const forger = new LocalForger(ProtocolsHash.ProtoALpha);
-type Operation = (typeof fixture.operations)[keyof typeof fixture.operations];
-// Named-key signatures by FAEST (Alpha only) and SLH-DSA keys are Alpha's vectors: Vienna's
-// SLH-DSA signatures and its named-key encoding differ, and come with its named-key signing.
-const operations = (Object.entries(fixture.operations) as [string, Operation][]).filter(
-  ([name]) => name !== 'namedFaest' && name !== 'namedSlhdsa'
-);
-const unsignedLength = (op: Operation) =>
-  op.signed.length - encodeOperationSignature(op.signature as never).length;
-
 describe('Stateful accounts: forging against Octez', () => {
   describe('unsigned operations', () => {
     it.each(Object.entries(fixture.forged))('forges %s as Octez', async (_, op) => {
@@ -95,111 +89,137 @@ describe('Stateful accounts: forging against Octez', () => {
     });
   });
 
-  describe('signed operations', () => {
-    it.each(operations)('parses the signed operation %s as Octez', (_, op) => {
-      expect(parseSignedOperation(op.signed)).toEqual({
+  // Named-key signatures (For_auth) as protocol Vienna forges them, checked against operations a
+  // Viennanet node applied (vienna.namedKey): each forges to the bytes whose hash the chain gave
+  // it, parses back to the same signature, and verifies with the key of its name over the
+  // operation and the suffix Vienna signs.
+  describe('signed operations (protocol Vienna)', () => {
+    const named = Object.entries(vienna.namedKey);
+    const viennaForger = new LocalForger(ProtocolsHash.ProtoALpha);
+    const signedOf = async (op: (typeof vienna.namedKey)[keyof typeof vienna.namedKey]) => {
+      const unsigned = await viennaForger.forge({
         branch: op.branch,
-        contents: op.contents,
-        signature: op.signature,
+        contents: op.contents as unknown as OperationContents[],
       });
-    });
-
-    it.each(operations)('forges the signed operation %s as Octez', async (_, op) => {
-      const unsigned = await forger.forge({
-        branch: op.branch,
-        contents: op.contents as OperationContents[],
-      });
-      expect(unsigned).toBe(op.signed.slice(0, unsignedLength(op)));
-      expect(
-        forgeSignedOperation(unsigned, op.signature as never, op.contents as OperationContents[])
-      ).toBe(op.signed);
-    });
-
-    it('refuses a named-key signature of an operation which is neither manager nor voting', () => {
-      const signature = fixture.operations.defaultKey.signature as NamedKeySignature;
-      const forge = (contents: OperationContents[]) => () =>
-        forgeSignedOperation(fixture.forged.toTza.unsigned, signature, contents);
-      expect(forge([{ kind: 'failing_noop', arbitrary: '00' } as OperationContents])).toThrow(
-        /only signs manager and voting operations/
-      );
-      // A voting operation is signed alone, as Octez checks it.
-      const proposals = fixture.operations.proposalsNamed.contents as OperationContents[];
-      const transfer = fixture.operations.defaultKey.contents as OperationContents[];
-      expect(forge([...proposals, ...proposals])).toThrow(/only signs manager and voting/);
-      expect(forge([...proposals, ...transfer])).toThrow(/only signs manager and voting/);
-      expect(forge(proposals)).not.toThrow();
-    });
-
-    it('refuses an option byte other than 0x00 and 0xff', () => {
-      const op = fixture.operations.defaultKey;
-      const at = unsignedLength(op) + 2;
-      expect(op.signed.slice(at, at + 2)).toBe('ff');
-      const malleated = op.signed.slice(0, at) + '01' + op.signed.slice(at + 2);
-      expect(() => parseSignedOperation(malleated)).toThrow(/presence byte/);
-    });
-  });
-
-  describe('the bytes signed by a named-key signature', () => {
-    const cases: [string, Operation, string, string?][] = [
-      ['the default key of an upgraded account', fixture.operations.defaultKey, 'bootstrap1'],
-      ['another key of the keyring', fixture.operations.namedEd25519, 'second'],
-      ['the default key of a tza account', fixture.operations.fromTza, 'second'],
-      ['the key of a vote', fixture.operations.proposalsNamed, 'second'],
-      ['the key which creates a tza account', fixture.operations.initAccountNamed, 'third'],
-    ];
-
-    it.each(cases)('are those Octez signs, for %s', (_, op, key) => {
       const signature = op.signature as NamedKeySignature;
-      const suffix = forAuthSignedSuffix({
-        chainId: fixture.chainId,
-        authenticatorHash: signature.authenticator_hash,
-        keyName: signature.key_name,
-      });
-      const unsigned = op.signed.slice(0, unsignedLength(op));
-      const publicKey = fixture.keys[key as keyof typeof fixture.keys].publicKey;
-      expect(
-        verifySignature(unsigned + suffix, publicKey, signature.signature, new Uint8Array([3]))
-      ).toBe(true);
-      // The suffix binds the chain, the hash and the name: the signature fails without it.
-      expect(verifySignature(unsigned, publicKey, signature.signature, new Uint8Array([3]))).toBe(
-        false
-      );
-      expect(
-        verifySignature(
-          unsigned +
-            forAuthSignedSuffix({
-              chainId: fixture.chainId,
-              authenticatorHash: signature.authenticator_hash,
-              keyName: `${signature.key_name}x`,
-            }),
-          publicKey,
-          signature.signature,
-          new Uint8Array([3])
-        )
-      ).toBe(false);
+      return {
+        unsigned,
+        signature,
+        signed: forgeSignedOperation(unsigned, signature, op.contents as never),
+      };
+    };
+    const operationHash = (hex: string) =>
+      b58Encode(blake2b(Buffer.from(hex, 'hex'), { dkLen: 32 }), PrefixV2.OperationHash);
+
+    it.each(named)('forges %s to the bytes the chain applied', async (_, op) => {
+      const { signed } = await signedOf(op);
+      expect(operationHash(signed)).toBe(op.hash);
     });
 
-    it('encodes the chain, the hash option (0x01) and the 4-byte length of the name', () => {
+    it.each(named)('parses %s back to its signature', async (_, op) => {
+      const { signed, signature } = await signedOf(op);
+      const parsed = parseSignedOperation(signed);
+      expect(parsed.branch).toBe(op.branch);
+      expect(parsed.contents).toEqual(op.contents);
+      const back = parsed.signature as NamedKeySignature;
+      expect(back.authenticator_hash).toBe(signature.authenticator_hash);
+      expect(back.key_name).toBe(signature.key_name);
+      expect(
+        Buffer.from(b58DecodeAndCheckPrefix(back.signature)[0]).equals(
+          Buffer.from(b58DecodeAndCheckPrefix(signature.signature)[0])
+        )
+      ).toBe(true);
+    });
+
+    it.each(named)(
+      'signs %s with the key of its name, over the suffix Vienna signs',
+      async (_, op) => {
+        const { unsigned, signature } = await signedOf(op);
+        const key = op.keyring.find(({ name }) => name === signature.key_name)!.public_key;
+        const suffix = (keyName: string) =>
+          forAuthSignedSuffix({
+            chainId: vienna.provenance.chainId,
+            authenticatorHash: signature.authenticator_hash,
+            keyName,
+          });
+        const watermark = new Uint8Array([3]);
+        expect(
+          verifySignature(
+            unsigned + suffix(signature.key_name),
+            key,
+            signature.signature,
+            watermark
+          )
+        ).toBe(true);
+        // The suffix binds the chain, the hash and the name.
+        expect(verifySignature(unsigned, key, signature.signature, watermark)).toBe(false);
+        expect(
+          verifySignature(
+            unsigned + suffix(`${signature.key_name}x`),
+            key,
+            signature.signature,
+            watermark
+          )
+        ).toBe(false);
+      }
+    );
+
+    it('encodes the element: 0xfe, the case 0x00, the 32-byte hash, the name, the prefix option', async () => {
+      const { signature } = await signedOf(vienna.namedKey.sendNamed);
+      const element = encodeOperationSignature(signature);
+      const name = Buffer.from(signature.key_name).toString('hex');
+      expect(element).toBe(
+        'fe00' + signature.authenticator_hash + '06' + name + '00' + element.slice(-128)
+      );
+      // An ML-DSA-44 signature carries its prefix: 0xff, the tag 4, then all but its last 64 bytes.
+      const pq = encodeOperationSignature(vienna.namedKey.sendMldsa.signature as NamedKeySignature);
+      expect(pq.slice(0, 4)).toBe('fe00');
+      expect(pq.slice(68, 74)).toBe('02' + Buffer.from('pq').toString('hex'));
+      expect(pq.slice(74, 78)).toBe('ff04');
+      // 0xfe, case, hash, name, presence, then the tag and the signature (its last 64 bytes the suffix).
+      expect(pq.length / 2).toBe(1 + 1 + 32 + 1 + 2 + 1 + 1 + 2420);
+    });
+
+    it('encodes the signed suffix: 0xfe, the case 0x00, the chain, the hash, the 4-byte name length', () => {
       const chain = Buffer.from(
-        b58DecodeAndCheckPrefix(fixture.chainId, [PrefixV2.ChainID], true)
+        b58DecodeAndCheckPrefix(vienna.provenance.chainId, [PrefixV2.ChainID], true)
       ).toString('hex');
+      const hash = vienna.upgrade.authenticatorHash;
       expect(
         forAuthSignedSuffix({
-          chainId: fixture.chainId,
-          authenticatorHash: fixture.upgraded.authenticatorHash,
+          chainId: vienna.provenance.chainId,
+          authenticatorHash: hash,
           keyName: 'default',
         })
-      ).toBe(
-        'fe' +
-          chain +
-          '01' +
-          fixture.upgraded.authenticatorHash +
-          '00000007' +
-          Buffer.from('default').toString('hex')
-      );
-      expect(forAuthSignedSuffix({ chainId: fixture.chainId, keyName: 'a' })).toBe(
-        `fe${chain}0000000001` + '61'
-      );
+      ).toBe('fe00' + chain + hash + '00000007' + Buffer.from('default').toString('hex'));
+      expect(() =>
+        forAuthSignedSuffix({
+          chainId: vienna.provenance.chainId,
+          authenticatorHash: hash.slice(0, 40),
+          keyName: 'default',
+        })
+      ).toThrow(/32 bytes/);
+    });
+
+    it('refuses another case byte, and a presence byte other than 0x00 and 0xff', async () => {
+      const { signed, unsigned } = await signedOf(vienna.namedKey.sendMldsa);
+      const at = unsigned.length; // the element: fe, then the case byte
+      expect(signed.slice(at, at + 4)).toBe('fe00');
+      const otherCase = signed.slice(0, at + 2) + '01' + signed.slice(at + 4);
+      expect(() => parseSignedOperation(otherCase)).toThrow(/case 1/);
+      const presence = at + 4 + 64 + 2 + 4; // after the hash, the name length and "pq"
+      expect(signed.slice(presence, presence + 2)).toBe('ff');
+      const malleated = signed.slice(0, presence) + '01' + signed.slice(presence + 2);
+      expect(() => parseSignedOperation(malleated)).toThrow(/presence byte/);
+    });
+
+    it('refuses a named-key signature of an operation which is neither manager nor voting', async () => {
+      const { unsigned, signature } = await signedOf(vienna.namedKey.sendNamed);
+      expect(() =>
+        forgeSignedOperation(unsigned, signature, [
+          { kind: 'failing_noop', arbitrary: '00' } as OperationContents,
+        ])
+      ).toThrow(/only signs manager and voting operations/);
     });
   });
 });

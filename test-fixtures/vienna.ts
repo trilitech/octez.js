@@ -75,4 +75,141 @@ export const vienna = {
     ],
     authenticatorHash: '51536199d873608d481c0b9f73e91717c7d4e991f5575c0dc5fd21cdcc66c645',
   },
+  namedKey: {
+    addKey: {
+      hash: 'ooGLP6HAzjUVnFK8V88LU4AmwY3QFkXMf7zYc7v6rxFfubatAP5',
+      level: 22113,
+      branch: 'BLZHy5xJztiFF9sT4FZuu3J9yHNmbxyRxCCzWP8quzHK9Ebp2ne',
+      contents: [
+        {
+          kind: 'transaction',
+          source: 'tz1VCYvT5qaBNihBnRELEdnXgxceCGAGkgvq',
+          fee: '775',
+          counter: '60',
+          gas_limit: '2824',
+          storage_limit: '71',
+          amount: '0',
+          destination: 'tz1VCYvT5qaBNihBnRELEdnXgxceCGAGkgvq',
+          parameters: {
+            entrypoint: 'add_key',
+            value: {
+              prim: 'Pair',
+              args: [
+                {
+                  string: 'second',
+                },
+                {
+                  prim: 'Pair',
+                  args: [
+                    {
+                      string: 'edpkvBLWTzLLYZr6bNxY6W56aAmDmJudWK7LD89AXkKC9LNDe9PMZc',
+                    },
+                    {
+                      string:
+                        'edsigu5z72jmG9jegBZyPGC4V8tySYBxJXqfCHmyna7dNbJStzRpodibWdZqFekwSpHTyGVMa7uJc1qUq6ZKzArpNbLPjQ9TjXq',
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+        },
+      ],
+      signature: {
+        authenticator_hash: '936bdc25651757d951ce08a52655db7020eb54e4924f81d0a53bf9fcf3823717',
+        key_name: 'default',
+        signature:
+          'sigSyNKfMxqrBSnTwiDKu5Mc89pkyeSSkwvPr9HSSZhE1gayY2sY82MWwPZ4Go9sfCMTAbpykqrSxkXA3qhVsGJcskZNgh9p',
+      },
+      keyring: [
+        {
+          name: 'default',
+          public_key: 'edpkvZctzgLo5ivzRAwKtoEyadqCNNVVPwaCyXoHs1258jEThmwwqi',
+        },
+        {
+          name: 'rescue_key',
+          public_key: 'SLpk1SsgmzeetAuUynSX75kFsZTJyiFZscR5cbWWnm4KuiQQonmCS7',
+        },
+      ],
+    },
+    sendNamed: {
+      hash: 'op158qrS1oopLq6GQhbmCvcJYoZydM7vwCKCVUprQc8b71Aujrg',
+      level: 22115,
+      branch: 'BMaFtnJyAPuuvZKk4wvyCHJ7ZEadnA8diXQw4YSraeBf4zyf1CJ',
+      contents: [
+        {
+          kind: 'transaction',
+          source: 'tz1VCYvT5qaBNihBnRELEdnXgxceCGAGkgvq',
+          fee: '609',
+          counter: '61',
+          gas_limit: '3081',
+          storage_limit: '0',
+          amount: '1',
+          destination: 'tz1burnburnburnburnburnburnburjAYjjX',
+        },
+      ],
+      signature: {
+        authenticator_hash: '8e76547318d731f1e818731140fdba1e8d600d9b3e4a09954cda65791ca68de7',
+        key_name: 'second',
+        signature:
+          'sigipmHpiUw9JhNDurshbex8AALenrCSKeJ34tVoFxiv8DTKgUu3XWQczf3Y8LibinCD3D3jvprtfC6DvGNY2CuBGzo98dmp',
+      },
+      keyring: [
+        {
+          name: 'second',
+          public_key: 'edpkvBLWTzLLYZr6bNxY6W56aAmDmJudWK7LD89AXkKC9LNDe9PMZc',
+        },
+        {
+          name: 'default',
+          public_key: 'edpkvZctzgLo5ivzRAwKtoEyadqCNNVVPwaCyXoHs1258jEThmwwqi',
+        },
+        {
+          name: 'rescue_key',
+          public_key: 'SLpk1SsgmzeetAuUynSX75kFsZTJyiFZscR5cbWWnm4KuiQQonmCS7',
+        },
+      ],
+    },
+    sendMldsa: {
+      hash: 'ooAXHLVMRVQr1jytfscFwJdUxK5bmWXj6L3KhaRkLvn57757Ch1',
+      level: 22121,
+      branch: 'BLNZMXU25AUyaEQusZtwHhkQW16gcirpavtcQ1ZBCatD4x4Ku3p',
+      contents: [
+        {
+          kind: 'transaction',
+          source: 'tz1VCYvT5qaBNihBnRELEdnXgxceCGAGkgvq',
+          fee: '2971',
+          counter: '63',
+          gas_limit: '3172',
+          storage_limit: '0',
+          amount: '1',
+          destination: 'tz1burnburnburnburnburnburnburjAYjjX',
+        },
+      ],
+      signature: {
+        authenticator_hash: '5bb83218a1938cfc7cf2d9760eeaf8aab1ff9e15e1f156ef212562bc374d0c53',
+        key_name: 'pq',
+        signature:
+          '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',
+      },
+      keyring: [
+        {
+          name: 'pq',
+          public_key:
+            'mdpk2QETpM1x3W6CLfREkS2GtJLMw9h6yWTNQaUdUyTaJrYsFdjUaPkiipqE9qvccYNCPR7aDoCiUzow1H1iicCpERRJLx55LC3sdJS6khtEPWKXAyq7n3eDPdNdCqe3ExMiGk5sdPUGaaZ3h461G2FL1z1BDzz8KCGRLEMjzBztz29cNH93HMgAQMtQWbtqoLFjcLVv1ZhJ42mC4dH2bVuGTkpp7rsigZGof3RYUV4y23oXjGP3UMgaPSDBNSYYKN2yjZVpNXHoZR9J2qkSnXDk4Uxo5fCs5n6BXASe9Su8zDG7LWRuKNfQwHuGDoomgmiCehyFF5hPetu9BiDhRjsT7oZzqcVtMvzmSa7ZcyxpjsSv9nUPsyrvRp2UKwKDjuzYitgyLPmuHnNCdjMV5eWNL2UvtHidbqch3BAvKXVaz3j7rsQ8Zyx3vobizA9KEzUjsvVE9v8pSXwcgpZ8DBDrAne5EqsDzVbPz78KmdpPtrktVW3HsCgh9tHhMzM5ao84nknhqZPzk1RAnWGHjSF9BHDH8jSvdPGGkWyfYpa2EZRQD42PsiQT1wuE7MjFuT6pmU2irWrXBzVAGxs89QE8WnyRC7Cdu8zEkkKpPo4wpcDnkFnKkWnmnp8Jn5GYHMeEvJVSYAmq4NKMmd6xUnE24KBKEvikpWbTiFoQyDY3eFsgTvGApmQNfRGSShtCiB14P5mRrixTRniN4qRudxf7kXrDBhyHFGitWJL8i3MQRSVcCT9PZQRcBkAM1Lv3bvCodUFRYKvmqnYgPrUyPksyGiurnapGi7LtZTjBCJupfT5nHcnSpNqFe9PCMCmmQzw3SQ9g7jv71cR749MqcV6tMEfRVFig2iS6d9TE8WDdGJpPkU2XUGB3pPye7dT68jGw4YhKWRYKsour7Aw6f2wJvYxWG9wCeKnmc5gcodX5MDhMcUJZwocYiWknLrdb6RiC9b16eDd12XyzNUtj4Hv5rrJVgH9dx9bV9evtjTHXzid4XyPwsDdsfEaKFeLYG3AduYzpYnhrxcX1p327MGs6ZVkeDDwi772LgNqcnEoULkRp9MGKkiBYNMjkGtsqeTk9vLGW27EGF66Koff72PJNyMyvZz4k2GCrSBgK415GEARfP7nParmFFYREcqrkTFL1fJfeF4RA9stVCQSSTtnMKHRy3F4bvMEnTFWN5v9Qg6VD4J25Ewm9jtxFGCWof8B6xybPSUaAkK3RoqEWPkk1KjgioLG6rBm5qXxiCbY7E8qo7gpEjBbCFyxHegUvjxtKsDZanQgJAfT3AftmRxVrnG28FJnPNp1MuMuqZv73NDWYmwegHS9MEWugrTMVh2RH2mJWCGPLrGPWvmNLaXviBowU633NZiKApuau8SpGfNMy5cS6888AyPsR8gSwL3CRJv9pcvnKnuzaoWGyUFxYRb6Yu6PtVKyw7LKgBJFjtnENdba2jdBv2mp8vSxttUo9kzX6DgPHUkkigHrrz29FuDVgS1zzdB5dwz2zKSJ8Kv3Qn3eGFgGf15FnwtWa2wSYGnH7eSBttXjZoh5SeJzMcyikpYGvnqZAWZvFoukKRTYWFQFtBP9icHNC4TKbxGPejf9dASDkFF5WNy8rgSGdrLNyp2RnsYNKjuKTq8KFV2FUE4AjiTTxFdtawEUAx4b4ZT8iWN7tkSCn2DfVzR4fnJ2rNvXWghC3Xw695e8sMHfApMawHkvn1vu12KRqdfvYyyPicNpVgXtoaQYZXxDUtSP7RpNqsnZvYbuUWg6go9y7YG3ZvG7XXNRHnfEo7pmhXJ4Hwt',
+        },
+        {
+          name: 'second',
+          public_key: 'edpkvBLWTzLLYZr6bNxY6W56aAmDmJudWK7LD89AXkKC9LNDe9PMZc',
+        },
+        {
+          name: 'default',
+          public_key: 'edpkvZctzgLo5ivzRAwKtoEyadqCNNVVPwaCyXoHs1258jEThmwwqi',
+        },
+        {
+          name: 'rescue_key',
+          public_key: 'SLpk1SsgmzeetAuUynSX75kFsZTJyiFZscR5cbWWnm4KuiQQonmCS7',
+        },
+      ],
+    },
+  },
 } as const;

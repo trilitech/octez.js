@@ -21,6 +21,7 @@ import {
 import { OctezJsError } from '@tezos-x/octez.js-core';
 import {
   b58DecodeAndCheckPrefix,
+  computeAuthenticatorHash,
   DEFAULT_KEY_NAME,
   encodeKey,
   getPkhfromPk,
@@ -266,13 +267,13 @@ function initAccountKeyring(content: { initial_storage?: unknown }): KeyringEntr
 }
 
 /**
- * How `contents` are signed, as octez-client signs them (protocol Alpha onwards):
+ * How `contents` are signed, as octez-client signs them (protocol Vienna):
  * - the manager operations of a stateful account: a named-key signature carrying its
  *   authenticator hash, by the key of its keyring named `keyName`, or else by the key of the
  *   signer (`default` first);
- * - the batch whose Init_account creates a tza account: no keyring exists yet, hence no hash. It is
- *   signed by a key of the keyring which it installs: a plain signature by its `default` key, or
- *   a named-key signature without hash by another key (or by the key named `keyName`);
+ * - the batch whose Init_account creates a tza account: it is signed by a key of the keyring which
+ *   it installs: a plain signature by its `default` key, or a named-key signature by another key
+ *   (or by the key named `keyName`), carrying the hash of that keyring;
  * - a ballot or proposals of a stateful delegate: a plain signature while its `default` key is
  *   the key of its address and no key name is given (so that a delegate signing with a wallet
  *   which does not know stateful accounts keeps voting), a named-key signature otherwise;
@@ -314,16 +315,22 @@ export async function getOperationSigning(
       }
       return { form: 'plain' };
     }
-    const entry = signingKeyName(
-      account,
-      initAccountKeyring(initAccount),
-      await resolveKey(),
-      keyName
-    );
+    const keyring = initAccountKeyring(initAccount);
+    const entry = signingKeyName(account, keyring, await resolveKey(), keyName);
     const chainId = await context.readProvider.getChainId();
+    // Vienna: a named-key signature always carries a hash; for the batch creating the account,
+    // that of the keyring its Init_account commits to.
     return keyName === undefined && entry.name === DEFAULT_KEY_NAME
       ? { form: 'plain', publicKey: entry.public_key, simulationKeyName: DEFAULT_KEY_NAME }
-      : { form: 'named', keyName: entry.name, chainId, publicKey: entry.public_key };
+      : {
+          form: 'named',
+          authenticatorHash: computeAuthenticatorHash(
+            keyring.map(({ name, public_key }) => ({ name, publicKey: public_key }))
+          ),
+          keyName: entry.name,
+          chainId,
+          publicKey: entry.public_key,
+        };
   }
   const key = await resolveKey();
   const [keyring, chainId] = await Promise.all([
@@ -464,8 +471,8 @@ function longSignatureSize(publicKey: string): number | undefined {
 /**
  * The size of the signature of an operation once forged, as octez-client computes it: the
  * signature (with a 2-byte prefix tag for signatures longer than 64 bytes), or for a named-key
- * signature, its element: 0xfe, the authenticator hash and its option byte, the key name and its
- * length byte, the option byte of the signature prefix (with its tag), and the signature.
+ * signature, its element: 0xfe, the case byte, the authenticator hash, the key name and its
+ * length byte, the presence byte of the signature prefix (with its tag), and the signature.
  * @param publicKey the key which signs
  */
 export function operationSignatureSize(
@@ -477,6 +484,7 @@ export function operationSignatureSize(
     return long === undefined ? 64 : long + 2;
   }
   const signatureSize = long === undefined ? 64 : long + 1;
-  const hashSize = signing.authenticatorHash === undefined ? 0 : 20;
-  return signatureSize + 4 + new TextEncoder().encode(signing.keyName).length + hashSize;
+  // Vienna's element: 0xfe, the case byte, the 32-byte hash, the name and its length byte, the
+  // presence byte of the signature prefix, then the signature (with its tag if long).
+  return signatureSize + 4 + new TextEncoder().encode(signing.keyName).length + 32;
 }

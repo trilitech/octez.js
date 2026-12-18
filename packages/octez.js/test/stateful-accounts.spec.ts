@@ -16,11 +16,15 @@ import { forAuthSignedSuffix } from '@tezos-x/octez.js-local-forging';
 import {
   b58DecodeAndCheckPrefix,
   b58Encode,
+  computeAuthenticatorHash,
+  encodeKey,
   NamedKey,
   PrefixV2,
   verifySignature,
 } from '@tezos-x/octez.js-utils';
-import { statefulAccounts as fixture } from '../../../test-fixtures/stateful-accounts';
+import { vienna } from '../../../test-fixtures/vienna';
+import { blake2b } from '@noble/hashes/blake2.js';
+import { statefulAccounts as alpha } from '../../../test-fixtures/stateful-accounts';
 import { Context } from '../src/context';
 import { Protocols } from '../src/constants';
 import {
@@ -37,6 +41,45 @@ import { StatefulAccountSigner } from '../src/signer/stateful-account-signer';
 import { createInitAccountOperation } from '../src/contract/prepare';
 import { proveKeyringBlsKeys } from '../src/signer/keyring-bls-proofs';
 import { Signer } from '@tezos-x/octez.js-core';
+
+// The fixture was made on protocol Alpha, whose authenticator hashes are 20 bytes; Vienna's are
+// 32. The logic tested here does not depend on the hash, so the fixture's hashes are widened and
+// its named-key signatures are checked by verification rather than byte for byte (the bytes of
+// Vienna's named-key signatures are checked on Viennanet's own operations in local-forging).
+// `unsignedHex` keeps the unsigned operation, cut from the Alpha bytes.
+const widen = (hash: unknown) =>
+  typeof hash === 'string' && /^[0-9a-f]{40}$/.test(hash) ? hash.padEnd(64, '0') : hash;
+function viennaize<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(viennaize) as T;
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([k, v]) => [
+      k,
+      k === 'authenticatorHash' || k === 'authenticator_hash' ? widen(v) : viennaize(v),
+    ])
+  ) as T;
+}
+const fixture = (() => {
+  const f = viennaize(alpha);
+  // FAEST and Alpha's SLH-DSA signatures are not Vienna's: those operations are not used.
+  for (const [name, op] of Object.entries(alpha.operations).filter(
+    ([name]) => name !== 'namedFaest' && name !== 'namedSlhdsa'
+  )) {
+    // The length of the Alpha element: Vienna's, less 12 bytes (a case byte and a 32-byte hash
+    // for an option byte and a 20-byte hash) or less 32 (for the option byte of no hash).
+    const sig = op.signature as string | NamedKeySignature;
+    const length =
+      typeof sig === 'string'
+        ? encodeOperationSignature(sig).length
+        : encodeOperationSignature({
+            ...sig,
+            authenticator_hash: (widen(sig.authenticator_hash) as string) ?? '00'.repeat(32),
+          }).length - (sig.authenticator_hash === undefined ? 64 : 24);
+    (f.operations[name as keyof typeof f.operations] as { unsignedHex?: string }).unsignedHex =
+      op.signed.slice(0, op.signed.length - length);
+  }
+  return f;
+})();
 
 type Operation = (typeof fixture.operations)[keyof typeof fixture.operations];
 
@@ -55,8 +98,16 @@ const sameSignature = (a: unknown, b: string | NamedKeySignature) => {
 };
 type Keyring = { name: string; public_key: string }[] | null;
 
-const signatureLength = (op: Operation) => encodeOperationSignature(op.signature as never).length;
-const unsigned = (op: Operation) => op.signed.slice(0, op.signed.length - signatureLength(op));
+// The keyring an Init_account at the head of `op` commits to.
+const initKeyring = (op: Operation): NamedKey[] =>
+  (
+    (op.contents[0] as { initial_storage?: { args: { string?: string; bytes?: string }[] }[] })
+      .initial_storage ?? []
+  ).map(({ args: [name, key] }) => ({
+    name: name.string!,
+    publicKey: key.string ?? encodeKey(key.bytes!),
+  }));
+const unsigned = (op: Operation) => (op as { unsignedHex?: string }).unsignedHex!;
 
 function setup({
   secretKey,
@@ -189,9 +240,33 @@ describe('named-key signatures of stateful accounts', () => {
       keyring: account.keyring,
     });
     const result = await signOperation(context, unsigned(op), op.contents as OperationContents[]);
-    // Ed25519 is deterministic: the very bytes octez-client injects.
-    expect(result.sbytes).toBe(op.signed);
-    expect(sameSignature(result.signature, op.signature as string | NamedKeySignature)).toBe(true);
+    const expected = op.signature as string | NamedKeySignature;
+    if (typeof expected === 'string') {
+      // A plain signature, as before: Ed25519 is deterministic, the very bytes octez-client injects.
+      expect(result.sbytes).toBe(op.signed);
+      expect(sameSignature(result.signature, expected)).toBe(true);
+      return;
+    }
+    // A named-key signature: the same hash (that of the keyring, for a tza creation) and name, by
+    // the signer's key over the operation and Vienna's suffix, forged and parsed back.
+    const named = result.signature as NamedKeySignature;
+    expect(named.key_name).toBe(expected.key_name);
+    expect(named.authenticator_hash).toBe(
+      expected.authenticator_hash ?? computeAuthenticatorHash(initKeyring(op))
+    );
+    const publicKey = await new InMemorySigner(secretKey).publicKey();
+    const suffix = forAuthSignedSuffix({
+      chainId: fixture.chainId,
+      authenticatorHash: named.authenticator_hash,
+      keyName: named.key_name,
+    });
+    expect(
+      verifySignature(unsigned(op) + suffix, publicKey, named.signature, new Uint8Array([3]))
+    ).toBe(true);
+    // A 64-byte signature parses back as a generic `sig...`: the same bytes.
+    const parsed = parseSignedOperation(result.sbytes);
+    expect(parsed.contents).toEqual(op.contents);
+    expect(sameSignature(parsed.signature, named)).toBe(true);
   });
 
   it.each([
@@ -227,7 +302,12 @@ describe('named-key signatures of stateful accounts', () => {
       const signing = await getOperationSigning(context, contents, undefined, () =>
         context.signer.publicKey()
       );
-      expect(simulationSignature(signing, expected.signature)).toEqual(expected);
+      // Vienna: the creation of a tza account by another key carries the hash of its keyring.
+      expect(simulationSignature(signing, expected.signature)).toEqual(
+        expected.authenticator_hash === undefined && op !== fixture.operations.initAccount
+          ? { ...expected, authenticator_hash: computeAuthenticatorHash(initKeyring(op)) }
+          : expected
+      );
     }
   );
 
@@ -283,7 +363,9 @@ describe('named-key signatures of stateful accounts', () => {
       contents: op.contents,
       signature,
     });
-    expect(sbytes.length).toBe(op.signed.length);
+    // Vienna's element is 12 bytes longer: a case byte, and a 32-byte hash for Alpha's option
+    // byte and 20-byte hash.
+    expect(sbytes.length).toBe(op.signed.length + 24);
   });
 
   it('signs the operations of other accounts as before', async () => {
@@ -347,12 +429,14 @@ describe('named-key signatures of stateful accounts', () => {
     Object.entries(fixture.operations).filter(
       ([name]) => name !== 'namedFaest' && name !== 'namedSlhdsa'
     )
-  )('computes the size of the signature of %s as forged by Octez', (_, op) => {
-    const signature = op.signature as string | NamedKeySignature;
-    const size = signatureLength(op) / 2;
-    if (typeof signature === 'string') {
+  )('computes the size of the signature of %s as Vienna forges it', (_, op) => {
+    const given = op.signature as string | NamedKeySignature;
+    if (typeof given === 'string') {
       return;
     }
+    // The size does not depend on the hash's value; a tza creation carries one too in Vienna.
+    const signature = { ...given, authenticator_hash: given.authenticator_hash ?? '00'.repeat(32) };
+    const size = encodeOperationSignature(signature).length / 2;
     const keyOfName: Record<string, string> = {
       default:
         op === fixture.operations.fromTza
@@ -371,6 +455,37 @@ describe('named-key signatures of stateful accounts', () => {
         keyName: signature.key_name,
       })
     ).toBe(size);
+  });
+});
+
+// The transfer a Viennanet node applied, signed by the key named "second" of an upgraded account
+// (vienna.namedKey.sendNamed). That key was removed from the keyring afterwards (remove_key
+// oonNJ5QBuUutgvmPj5BmXj8W8z4wsx7HRkdRuK3rpKCHhNRhpbp), so its secret, a test key, is harmless.
+const viennaSecondKey = 'edsk44YtNGYn1qAhhYnBWAjFhZVTeEcM9du9T3Dr4JFnHFgpUTipeU';
+
+describe('named-key signatures of protocol Vienna', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('signs a transfer by another key of the keyring: the very bytes Viennanet applied', async () => {
+    const op = vienna.namedKey.sendNamed;
+    const expected = op.signature as NamedKeySignature;
+    const rpc = new RpcClient('http://unused.invalid');
+    const context = new Context(rpc, new InMemorySigner(viennaSecondKey), Protocols.ProtoALpha);
+    context.forger = localForger;
+    vi.spyOn(rpc, 'getAuthenticatorHash').mockResolvedValue(expected.authenticator_hash);
+    vi.spyOn(rpc, 'getAuthenticatorKeys').mockResolvedValue(op.keyring as never);
+    vi.spyOn(context.readProvider, 'getChainId').mockResolvedValue(vienna.provenance.chainId);
+    vi.spyOn(context.readProvider, 'getProtocolConstants').mockResolvedValue({
+      stateful_account_required: false,
+    } as never);
+    const contents = op.contents as unknown as OperationContents[];
+    const forged = await localForger.forge({ branch: op.branch, contents });
+    const { sbytes, signature } = await signOperation(context, forged, contents);
+    expect(sameSignature(signature, expected)).toBe(true);
+    // Ed25519 is deterministic: the operation hash the chain gave it.
+    expect(
+      b58Encode(blake2b(Buffer.from(sbytes, 'hex'), { dkLen: 32 }), PrefixV2.OperationHash)
+    ).toBe(op.hash);
   });
 });
 
@@ -435,8 +550,9 @@ describe('operations of stateful accounts through the toolkit', () => {
       branch: simulate.mock.calls[0][0].operation.branch as string,
       contents: simulate.mock.calls[0][0].operation.contents as OperationContents[],
     });
-    // The signature of the key named "second": 0xfe, the hash, the name, the Ed25519 signature.
-    expect(estimate.opSize).toBe(forged.length / 2 + 64 + 4 + 'second'.length + 20);
+    // The signature of the key named "second": 0xfe, the case byte, the 32-byte hash, the name
+    // and its length, the presence byte, the Ed25519 signature.
+    expect(estimate.opSize).toBe(forged.length / 2 + 64 + 4 + 'second'.length + 32);
 
     await Tezos.contract.transfer({
       source: account,
@@ -752,7 +868,7 @@ describe('choosing the key of the keyring which signs', () => {
     const { branch, contents, signature } = simulate.mock.lastCall![0].operation;
     expect(signature).toMatchObject({ key_name: 'laptop' });
     const forged = await localForger.forge({ branch: branch!, contents: contents! });
-    expect(estimate.opSize).toBe(forged.length / 2 + 64 + 4 + 'laptop'.length + 20);
+    expect(estimate.opSize).toBe(forged.length / 2 + 64 + 4 + 'laptop'.length + 32);
   });
 
   it('lets the key name of a transfer override that of the signer, and prices it', async () => {
@@ -762,7 +878,7 @@ describe('choosing the key of the keyring which signs', () => {
     const estimate = await Tezos.estimate.transfer({ ...transfer, keyName: 'laptop' });
     const { branch, contents } = simulate.mock.lastCall![0].operation;
     const forged = await localForger.forge({ branch: branch!, contents: contents! });
-    expect(estimate.opSize).toBe(forged.length / 2 + 64 + 4 + 'laptop'.length + 20);
+    expect(estimate.opSize).toBe(forged.length / 2 + 64 + 4 + 'laptop'.length + 32);
 
     const op = await Tezos.contract.transfer({ ...transfer, keyName: 'laptop' });
     const signature = injectedSignature();

@@ -12,6 +12,7 @@ import {
   packUpgradeConsent,
   removeKeyParameter,
   keyProofOfPossessionMessage,
+  verifyKeyProof,
   RESCUE_KEY_NAME,
   rescueKeyProofMessage,
   setKeysParameter,
@@ -77,25 +78,49 @@ describe('keyrings and tza accounts: Octez reference vectors', () => {
     ).toThrow();
   });
 
-  it('builds the parameters of the keyring entrypoints as octez-client', () => {
-    const [addKey] = fixture.operations.addKey.contents as unknown as Transaction[];
-    const [removeKey] = fixture.operations.removeKey.contents as unknown as Transaction[];
-    const [setKeys] = fixture.operations.setKeys.contents as unknown as Transaction[];
-    expect(addKeyParameter({ name: 'second', publicKey: fixture.keys.second.publicKey })).toEqual(
-      addKey.parameters
-    );
-    expect(removeKeyParameter('mldsa')).toEqual(removeKey.parameters);
+  // Protocol Vienna: every key enters the keyring with its proof of possession, bound to the
+  // account and the chain. The %add_key a Viennanet node applied, rebuilt.
+  it('builds the parameters of the keyring entrypoints as Vienna', () => {
+    const op = vienna.namedKey.addKey;
+    const [call] = op.contents as unknown as Transaction[];
+    const value = call.parameters!.value as {
+      args: [{ string: string }, { args: [{ string: string }, { string: string }] }];
+    };
+    const [name, [publicKey, proof]] = [
+      value.args[0].string,
+      value.args[1].args.map((a) => a.string),
+    ];
+    expect(addKeyParameter({ name, publicKey, proof })).toEqual(call.parameters);
+    expect(call.destination).toBe(call.source);
+    expect(call.amount).toBe('0');
     expect(
-      setKeysParameter([
-        { name: 'default', publicKey: fixture.keys.bootstrap1.publicKey },
-        { name: 'second', publicKey: fixture.keys.second.publicKey },
-      ])
-    ).toEqual(setKeys.parameters);
-    // A keyring entrypoint is a call of the account to itself, of 0 tez.
-    for (const call of [addKey, removeKey, setKeys]) {
-      expect(call.destination).toBe(fixture.keys.bootstrap1.publicKeyHash);
-      expect(call.amount).toBe('0');
-    }
+      verifyKeyProof({ chainId: vienna.provenance.chainId, account: call.source, publicKey, proof })
+    ).toBe(true);
+    expect(
+      verifyKeyProof({
+        chainId: vienna.provenance.chainId,
+        account: vienna.upgrade.account,
+        publicKey,
+        proof,
+      })
+    ).toBe(false);
+    expect(removeKeyParameter('second')).toEqual({
+      entrypoint: 'remove_key',
+      value: { string: 'second' },
+    });
+    // %set_keys takes the same entries, each with its proof.
+    expect(setKeysParameter([{ name: 'default', publicKey, proof }])).toEqual({
+      entrypoint: 'set_keys',
+      value: [call.parameters!.value].map((v) => ({
+        ...(v as object),
+        args: [{ string: 'default' }, (v as { args: unknown[] }).args[1]],
+      })),
+    });
+    // No proof, or a proof of another scheme, is refused.
+    expect(() => addKeyParameter({ name, publicKey })).toThrow(/proof of possession/);
+    expect(() => addKeyParameter({ name, publicKey, proof: vienna.slhdsa.signature })).toThrow(
+      /not a signature of its scheme/
+    );
   });
 
   // The proof of possession which octez-client signs for the BLS key (as for a tz4 reveal).
@@ -107,26 +132,6 @@ describe('keyrings and tza accounts: Octez reference vectors', () => {
     publicKey: fixture.keys.bls.publicKey,
     blsProof: initAccountBls.bls_proofs[0],
   };
-
-  it('gives a BLS key to the keyring entrypoints with its proof, as octez-client', () => {
-    const [addKey] = fixture.operations.addKeyBls.contents as unknown as Transaction[];
-    const [setKeys] = fixture.operations.setKeysBls.contents as unknown as Transaction[];
-    expect(addKeyParameter(blsKey)).toEqual(addKey.parameters);
-    expect(
-      setKeysParameter([
-        { name: 'default', publicKey: fixture.keys.bootstrap1.publicKey },
-        blsKey,
-        { name: 'second', publicKey: fixture.keys.second.publicKey },
-      ])
-    ).toEqual(setKeys.parameters);
-    // The keyring refuses a BLS key without proof, and a proof of another key.
-    const { blsProof: _, ...withoutProof } = blsKey;
-    expect(() => addKeyParameter(withoutProof)).toThrow(/proof of possession/);
-    expect(() =>
-      addKeyParameter({ ...blsKey, name: 'second', publicKey: fixture.keys.second.publicKey })
-    ).toThrow(/not a BLS key/);
-    expect(() => addKeyParameter({ ...blsKey, blsProof: fixture.signatures.mldsa })).toThrow();
-  });
 
   it('lists the BLS proofs of an Init_account in the order of the keys', () => {
     const keys: NamedKey[] = [
