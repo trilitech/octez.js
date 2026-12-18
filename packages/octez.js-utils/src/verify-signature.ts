@@ -21,6 +21,7 @@ import {
 import { slhdsaParameterSetOfPublicKey } from './slhdsa';
 import { bls12_381 } from '@noble/curves/bls12-381.js';
 import { ml_dsa44 } from '@noble/post-quantum/ml-dsa.js';
+import { slh_dsa_sha2_128s } from '@noble/post-quantum/slh-dsa.js';
 
 export const BLS12_381_DST = 'BLS_SIG_BLS12381G2_XMD:SHA-256_SSWU_RO_POP_';
 export const POP_DST = 'BLS_POP_BLS12381G2_XMD:SHA-256_SSWU_RO_POP_';
@@ -109,20 +110,24 @@ export function verifySignature(
         throw new UnsupportedActionError(
           'Verifying FAEST-128f signatures is not supported: the node checks them'
         );
-      case PrefixV2.SLHDSA1PublicKey:
-      case PrefixV2.SLHDSA3PublicKey:
-      case PrefixV2.SLHDSA5PublicKey:
-        // As for FAEST: octez.js has no SLH-DSA verifier. A signature whose length is not that of
-        // the parameter set of the key is invalid, as in Octez.
-        if (sig.length !== slhdsaParameterSetOfPublicKey(pk)?.signatureSize) {
-          return false;
-        }
-        throw new UnsupportedActionError(
-          'Verifying SLH-DSA signatures is not supported: the node checks them'
-        );
+      case PrefixV2.SLHDSAPublicKey:
+        return verifySLHDSASignature(sig, msg, pk);
       default:
         return verifyBLSSignature(sig, msg, pk);
     }
+  }
+}
+
+// SLH-DSA-SHA2-128s, as Octez from protocol Vienna: the pure FIPS 205 verification, with an
+// empty context, of the Blake2b-256 digest of the message.
+function verifySLHDSASignature(sig: Uint8Array, msg: Uint8Array, publicKey: Uint8Array): boolean {
+  if (sig.length !== slhdsaParameterSetOfPublicKey(publicKey)?.signatureSize) {
+    return false;
+  }
+  try {
+    return slh_dsa_sha2_128s.verify(sig, blake2b(msg, { dkLen: 32 }), publicKey);
+  } catch {
+    return false;
   }
 }
 

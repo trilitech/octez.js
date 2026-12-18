@@ -142,6 +142,18 @@ describe('RpcReadAdapter test', () => {
       expect(mockRpcClient.getConstants.mock.calls[0][0]).toEqual({ block: `${block}` });
     });
 
+    it(`should pass on the flags of stateful accounts at block: ${block}`, async () => {
+      mockRpcClient.getConstants.mockResolvedValue({
+        ...constantsRpc,
+        stateful_account_required: false,
+        stateful_account_required_for_delegates: true,
+      });
+
+      const result = await readProvider.getProtocolConstants(block);
+      expect(result.stateful_account_required).toBe(false);
+      expect(result.stateful_account_required_for_delegates).toBe(true);
+    });
+
     it(`should get the storage value of a contract at block: ${block}`, async () => {
       mockRpcClient.getStorage.mockResolvedValue(contractStorage);
 

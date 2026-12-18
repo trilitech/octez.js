@@ -27,7 +27,7 @@ import { SigningKey, isPOP, PublicKey } from './key-interface';
 import { BLSKey, BLSPublicKey } from './bls-key';
 import { MLDSAKey, MLDSAPublicKey } from './mldsa-key';
 import { FAESTPublicKey } from './faest-key';
-import { SLHDSAPublicKey } from './slhdsa-key';
+import { SLHDSAKey, SLHDSAPublicKey } from './slhdsa-key';
 import { sha512 } from '@noble/hashes/sha2.js';
 
 type KeyPrefix =
@@ -41,7 +41,9 @@ type KeyPrefix =
   | PrefixV2.BLS12_381EncryptedSecretKey
   | PrefixV2.BLS12_381SecretKey
   | PrefixV2.MLDSA44EncryptedSecretKey
-  | PrefixV2.MLDSA44SecretKey;
+  | PrefixV2.MLDSA44SecretKey
+  | PrefixV2.SLHDSAEncryptedSecretKey
+  | PrefixV2.SLHDSASecretKey;
 
 /**
  * A local implementation of the signer. Will represent a Tezos account and be able to produce signature in its behalf
@@ -96,6 +98,8 @@ export class InMemorySigner implements Signer {
       PrefixV2.BLS12_381SecretKey,
       PrefixV2.MLDSA44EncryptedSecretKey,
       PrefixV2.MLDSA44SecretKey,
+      PrefixV2.SLHDSAEncryptedSecretKey,
+      PrefixV2.SLHDSASecretKey,
     ];
     const pre = (() => {
       try {
@@ -113,7 +117,8 @@ export class InMemorySigner implements Signer {
       pre === PrefixV2.Secp256k1EncryptedSecretKey ||
       pre === PrefixV2.P256EncryptedSecretKey ||
       pre === PrefixV2.BLS12_381EncryptedSecretKey ||
-      pre === PrefixV2.MLDSA44EncryptedSecretKey;
+      pre === PrefixV2.MLDSA44EncryptedSecretKey ||
+      pre === PrefixV2.SLHDSAEncryptedSecretKey;
 
     let decrypt: ((k: Uint8Array) => Uint8Array) | undefined;
     if (encrypted) {
@@ -165,6 +170,11 @@ export class InMemorySigner implements Signer {
       case PrefixV2.MLDSA44SecretKey:
         this.#key = new MLDSAKey(key, decrypt);
         break;
+
+      case PrefixV2.SLHDSAEncryptedSecretKey:
+      case PrefixV2.SLHDSASecretKey:
+        this.#key = new SLHDSAKey(key, decrypt);
+        break;
     }
   }
 
@@ -184,7 +194,13 @@ export class InMemorySigner implements Signer {
     // Variable-length operation signatures carry the signature-prefix marker
     // and scheme tag before the complete signature payload (Octez signature_v3).
     const signatureTag =
-      this.#key instanceof MLDSAKey ? 4 : this.#key instanceof BLSKey ? 3 : undefined;
+      this.#key instanceof MLDSAKey
+        ? 4
+        : this.#key instanceof SLHDSAKey
+          ? 5
+          : this.#key instanceof BLSKey
+            ? 3
+            : undefined;
     const signatureBytes =
       signatureTag === undefined
         ? rawSignature

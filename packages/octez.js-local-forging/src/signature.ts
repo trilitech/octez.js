@@ -1,7 +1,7 @@
 /**
  * Signatures of operations, as they are forged after the contents of an operation: the plain
  * signatures of Tezos, and the named-key signatures (`For_auth`) of the manager and voting operations of
- * stateful accounts (protocol Alpha onwards).
+ * stateful accounts (protocol Vienna).
  *
  * In binary, a signed operation is its branch, its contents, an optional element carrying the
  * part of the signature which is not in the last 64 bytes, then the last 64 bytes of the
@@ -9,10 +9,10 @@
  * - a plain signature longer than 64 bytes (BLS, ML-DSA-44, FAEST-128f, SLH-DSA) appends an
  *   element of tag 0xff: the tag of its scheme (for SLH-DSA, one per signature length) and the
  *   first bytes of the signature;
- * - a named-key signature appends an element of tag 0xfe: the authenticator hash (optional), the
- *   key name (one length byte) and the optional prefix of the signature (its scheme tag and its
- *   first bytes, for signatures longer than 64 bytes). Its options are encoded strictly, as a
- *   byte 0x00 (absent) or 0xff (present).
+ * - a named-key signature appends an element of tag 0xfe: its case byte (0x00, the only case, a
+ *   keyring), the authenticator hash (32 bytes), the key name (one length byte) and the optional
+ *   prefix of the signature (its scheme tag and its first bytes, for signatures longer than 64
+ *   bytes), encoded strictly as a byte 0x00 (absent) or 0xff (present).
  */
 import {
   b58DecodeAndCheckPrefix,
@@ -20,7 +20,6 @@ import {
   PrefixV2,
   payloadLength,
   signaturePrefixes,
-  slhdsaSignaturePrefixes,
 } from '@tezos-x/octez.js-utils';
 import { OperationContents, OperationSignature, NamedKeySignature } from '@tezos-x/octez.js-rpc';
 import { InvalidSignatureError, ParameterValidationError } from '@tezos-x/octez.js-core';
@@ -36,22 +35,22 @@ export const SIGNATURE_PREFIX_TAG = 0xff;
 export const FOR_AUTH_PREFIX_TAG = 0xfe;
 /** The byte which a named-key signature signs after the operation. */
 export const FOR_AUTH_SUFFIX_TAG = 0xfe;
-/** The size of an authenticator hash. */
-export const AUTHENTICATOR_HASH_SIZE = 20;
+/** The case byte of a named-key signature by a key of a keyring (Vienna's only case). */
+export const FOR_AUTH_KEYRING_CASE = 0x00;
+/** The size of an authenticator hash: Vienna keeps the whole 32-byte Blake2b hash. */
+export const AUTHENTICATOR_HASH_SIZE = 32;
 /** The maximal length of the key name of a named-key signature, in binary (one length byte). */
 export const FOR_AUTH_KEY_NAME_MAX_BYTES = 255;
 /** The size of the signature suffix of a signed operation. */
 export const SIGNATURE_SUFFIX_SIZE = 64;
 
-// The schemes whose signatures are longer than 64 bytes: their tag in the signature prefix. SLH-DSA
-// signatures carry no scheme tag: their prefixes have tags 7 to 12, by increasing length.
+// The schemes whose signatures are longer than 64 bytes: their tag in the signature prefix, as
+// Vienna's `Signature.prefix_encoding` (3 BLS, 4 ML-DSA-44, 5 SLH-DSA-SHA2-128s).
 const prefixTags: [PrefixV2, number][] = [
   [PrefixV2.BLS12_381Signature, 3],
   [PrefixV2.MLDSA44Signature, 4],
+  [PrefixV2.SLHDSASignature, 5],
   [PrefixV2.FAESTSignature, 6],
-  ...Object.entries(slhdsaSignaturePrefixes)
-    .sort(([a], [b]) => Number(a) - Number(b))
-    .map(([, pre], i): [PrefixV2, number] => [pre, 7 + i]),
 ];
 
 const managerKinds = new Set<string>([
@@ -75,7 +74,6 @@ const managerKinds = new Set<string>([
   'smart_rollup_recover_bond',
   'dal_publish_commitment',
   'init_account',
-  'set_rescue_key',
 ]);
 
 // The operations of accounts which a named-key signature signs: manager operations (a batch) and
@@ -87,8 +85,8 @@ export interface ForAuthSignedSuffixParams {
   /** The chain on which the operation is valid (Base58Check, Net...). */
   chainId: string;
   /**
-   * The authenticator hash of the account (20 bytes in hexadecimal), absent only in the batch
-   * which creates a tza account.
+   * The authenticator hash of the account (32 bytes in hexadecimal); for the batch which creates
+   * a tza account, the hash of the keyring it commits to.
    */
   authenticatorHash?: string;
   /** The name of the key of the keyring which signs. */
@@ -100,8 +98,8 @@ const isHex = (value: string, bytes?: number) =>
   /^([0-9a-fA-F]{2})*$/.test(value) &&
   (bytes === undefined || value.length === bytes * 2);
 
-function checkAuthenticatorHash(hash: string | undefined) {
-  if (hash !== undefined && !isHex(hash, AUTHENTICATOR_HASH_SIZE)) {
+function checkAuthenticatorHash(hash: string | undefined): asserts hash is string {
+  if (hash === undefined || !isHex(hash, AUTHENTICATOR_HASH_SIZE)) {
     throw new OperationEncodingError(
       `Invalid authenticator hash "${hash}": expected ${AUTHENTICATOR_HASH_SIZE} bytes in hexadecimal`
     );
@@ -122,11 +120,11 @@ function keyNameHex(keyName: string): string {
 }
 
 /**
- * The bytes which a named-key signature signs after the forged operation, as Octez: the byte
- * 0xfe, the chain identifier (4 bytes), the authenticator hash as an option (0x00, or 0x01 and
- * its 20 bytes) and the key name with a 4-byte length. The signed message is then the generic
- * operation watermark (0x03, for manager and voting operations alike), the forged operation, and
- * these bytes.
+ * The bytes which a named-key signature signs after the forged operation, as Vienna's
+ * `Operation_repr.for_auth_signed_suffix`: the byte 0xfe, the case byte 0x00, the chain
+ * identifier (4 bytes), the authenticator hash (32 bytes) and the key name with a 4-byte length.
+ * The signed message is then the generic operation watermark (0x03, for manager and voting
+ * operations alike), the forged operation, and these bytes.
  * @returns the bytes in hexadecimal
  */
 export function forAuthSignedSuffix({
@@ -145,8 +143,9 @@ export function forAuthSignedSuffix({
   const name = keyNameHex(keyName);
   return (
     pad(FOR_AUTH_SUFFIX_TAG, 2) +
+    pad(FOR_AUTH_KEYRING_CASE, 2) +
     toHexString(chain) +
-    (authenticatorHash === undefined ? '00' : '01' + authenticatorHash.toLowerCase()) +
+    authenticatorHash.toLowerCase() +
     pad(name.length / 2, 8) +
     name
   );
@@ -197,7 +196,8 @@ export function encodeOperationSignature(signature: OperationSignature): string 
   const { prefix, suffix } = splitSignature(inner);
   return (
     pad(FOR_AUTH_PREFIX_TAG, 2) +
-    (authenticator_hash === undefined ? '00' : 'ff' + authenticator_hash.toLowerCase()) +
+    pad(FOR_AUTH_KEYRING_CASE, 2) +
+    authenticator_hash.toLowerCase() +
     pad(name.length / 2, 2) +
     name +
     (prefix === undefined ? '00' : 'ff' + prefix) +
@@ -284,18 +284,16 @@ export function parseSignedOperation(hex: string): ParsedSignedOperation {
       sawElement = true;
     } else if (tag === FOR_AUTH_PREFIX_TAG) {
       value.consume(1);
-      const hasHash = decodeStrictOption(value, 'authenticator hash');
-      const authenticatorHash = hasHash
-        ? toHexString(value.consume(AUTHENTICATOR_HASH_SIZE))
-        : undefined;
+      const kase = value.consume(1)[0];
+      if (kase !== FOR_AUTH_KEYRING_CASE) {
+        throw new OperationDecodingError(`Unknown case ${kase} of a named-key signature`);
+      }
+      const authenticatorHash = toHexString(value.consume(AUTHENTICATOR_HASH_SIZE));
       const nameLength = value.consume(1)[0];
       const keyName = decodeUtf8(value.consume(nameLength));
       const hasPrefix = decodeStrictOption(value, 'signature prefix');
       element = {
-        forAuth: {
-          ...(authenticatorHash === undefined ? {} : { authenticator_hash: authenticatorHash }),
-          key_name: keyName,
-        },
+        forAuth: { authenticator_hash: authenticatorHash, key_name: keyName },
         pre: hasPrefix ? decodeSignaturePrefix(value) : undefined,
       };
       sawElement = true;

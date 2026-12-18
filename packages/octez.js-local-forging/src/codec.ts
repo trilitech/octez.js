@@ -12,8 +12,6 @@ import {
   b58DecodePublicKey,
   b58DecodeAddress,
   signaturePrefixes,
-  slhdsaParameterSetOfTag,
-  slhdsaPublicKeyPrefix,
 } from '@tezos-x/octez.js-utils';
 import {
   OversizedEntryPointError,
@@ -323,21 +321,11 @@ export const publicKeyDecoder = (val: Uint8ArrayConsumer) => {
       2: PrefixV2.P256PublicKey,
       3: PrefixV2.BLS12_381PublicKey,
       4: PrefixV2.MLDSA44PublicKey,
+      // SLH-DSA-SHA2-128s (protocol Vienna): the FIPS 205 key.
+      5: PrefixV2.SLHDSAPublicKey,
       6: PrefixV2.FAESTPublicKey,
     } as Record<number, PrefixV2 | undefined>
   )[preamble[0]];
-  if (preamble[0] === 5) {
-    // SLH-DSA: the tag of the parameter set, then the FIPS 205 key, whose length the tag
-    // determines.
-    const p = val.length() > 0 ? slhdsaParameterSetOfTag(val.get(0)) : undefined;
-    if (p === undefined) {
-      throw new InvalidPublicKeyError(undefined, ValidationResult.NO_PREFIX_MATCHED);
-    }
-    if (val.length() < 1 + p.publicKeySize) {
-      throw new InvalidPublicKeyError(undefined, ValidationResult.INVALID_LENGTH);
-    }
-    return b58Encode(val.consume(1 + p.publicKeySize), slhdsaPublicKeyPrefix(p));
-  }
   if (prefix === undefined) {
     throw new InvalidPublicKeyError(undefined, ValidationResult.NO_PREFIX_MATCHED);
   }
@@ -538,7 +526,9 @@ const signatureV1Encoder = (val: string) => {
     if (pre === PrefixV2.BLS12_381Signature) {
       return paddedBytesEncoder(buf2hex(data));
     } else {
-      throw new ProhibitedActionError('we only support encoding of BLSIG signatures from protocol Seoul');
+      throw new ProhibitedActionError(
+        'we only support encoding of BLSIG signatures from protocol Seoul'
+      );
     }
   } catch (err: unknown) {
     if (err instanceof ParameterValidationError) {
@@ -651,62 +641,3 @@ export const saltDecoder = (val: Uint8ArrayConsumer): string => {
   }
   return toHexString(val.consume(length));
 };
-
-/** The maximal number of BLS proofs of an Init_account: one per key of a keyring, as in Octez. */
-export const MAX_INIT_ACCOUNT_BLS_PROOFS = 10;
-
-/**
- * The proofs of possession of the BLS keys of the initial keyring of an Init_account (`BLsig...`,
- * one per BLS key, in the order of the keys): the byte length of the list (4 bytes), then each
- * proof with its own 4-byte length (96). An empty list is `00000000`.
- */
-export const blsProofsEncoder = (val: string[] | undefined): string => {
-  const proofs = val ?? [];
-  if (!Array.isArray(proofs) || proofs.length > MAX_INIT_ACCOUNT_BLS_PROOFS) {
-    throw new OperationEncodingError(
-      `Invalid bls_proofs: expected a list of at most ${MAX_INIT_ACCOUNT_BLS_PROOFS} BLS signatures`
-    );
-  }
-  const body = proofs.map((proof) => signatureV1Encoder(proof)).join('');
-  return paddedBytesEncoder(body);
-};
-
-export const blsProofsDecoder = (val: Uint8ArrayConsumer): string[] => {
-  const list = new Uint8ArrayConsumer(extractRequiredLen(val));
-  const proofs: string[] = [];
-  while (list.length() > 0) {
-    if (proofs.length === MAX_INIT_ACCOUNT_BLS_PROOFS) {
-      throw new OperationDecodingError(
-        `Invalid bls_proofs: more than ${MAX_INIT_ACCOUNT_BLS_PROOFS} proofs`
-      );
-    }
-    proofs.push(signatureV1Decoder(list));
-  }
-  return proofs;
-};
-
-/** The binary length of an LMS public key (LMS_SHA256_M32_H5, LMOTS_SHA256_N32_W8). */
-export const RESCUE_PUBLIC_KEY_LENGTH = 56;
-/** The binary length of an LMS signature (LMS_SHA256_M32_H5, LMOTS_SHA256_N32_W8). */
-export const RESCUE_PROOF_LENGTH = 1292;
-
-const fixedBytesEncoder = (name: string, length: number) => (val: string) => {
-  if (typeof val !== 'string' || !new RegExp(`^[0-9a-fA-F]{${length * 2}}$`).test(val)) {
-    throw new OperationEncodingError(`Invalid ${name}: expected ${length} bytes in hexadecimal`);
-  }
-  return val.toLowerCase();
-};
-
-const fixedBytesDecoder = (length: number) => (val: Uint8ArrayConsumer) =>
-  toHexString(val.consume(length));
-
-/** The public key of a rescue key: an LMS public key (56 bytes, in hexadecimal). */
-export const rescuePublicKeyEncoder = fixedBytesEncoder(
-  'rescue public key',
-  RESCUE_PUBLIC_KEY_LENGTH
-);
-export const rescuePublicKeyDecoder = fixedBytesDecoder(RESCUE_PUBLIC_KEY_LENGTH);
-
-/** The proof of possession of a rescue key: an LMS signature (1292 bytes, in hexadecimal). */
-export const rescueProofEncoder = fixedBytesEncoder('rescue key proof', RESCUE_PROOF_LENGTH);
-export const rescueProofDecoder = fixedBytesDecoder(RESCUE_PROOF_LENGTH);

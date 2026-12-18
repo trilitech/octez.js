@@ -21,6 +21,14 @@ Releases up to v25.0.0 are described in the
   is now `OperationSignature`: a Base58Check string, or a named-key signature
   (`NamedKeySignature`) on the operations of stateful accounts. Code which reads it as a string
   must handle the object.
+- **octez.js**, **local-forging**, **rpc**, **utils**: `init_account` follows protocol Vienna, as
+  its Viennanet node forges and applies it: its keyring is `initial_keyring`, every key with its
+  proof of possession for the tza address (`Pair name (Pair key proof)` in binary,
+  `initialKeyring` in utils), with a `default` key and an SLH-DSA `rescue_key`; there is no
+  `bls_proofs`, no `set_rescue_key` (`withSetRescueKey`, `proveKeyringBlsKeys`,
+  `keyringBlsProofs` and `NamedKey.blsProof` are gone: a BLS key gives its `proof` like any
+  other), and the batch creating a tza account is always signed by name, carrying the hash of the
+  keyring it installs.
 
 ### Features
 

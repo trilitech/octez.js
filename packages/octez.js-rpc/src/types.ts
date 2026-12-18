@@ -490,28 +490,12 @@ export interface OperationContentsInitAccount {
   gas_limit: string;
   storage_limit: string;
   authenticator_code_hash: string;
-  initial_storage: MichelsonV1Expression;
-  salt: string;
   /**
-   * The proofs of possession of the BLS keys of the keyring (`BLsig...`), one per BLS key, in the
-   * order of the keys; empty if the keyring has no BLS key.
+   * The keyring with the proof of possession of each key (protocol Vienna):
+   * `Pair name (Pair key proof)`, the key and the proof as bytes.
    */
-  bls_proofs: string[];
-}
-
-/**
- * Sets the rescue key of its source, a stateful account: an LMS public key (hex) and its proof of
- * possession (hex), an LMS signature by its first one-time leaf. Protocol Alpha onwards.
- */
-export interface OperationContentsSetRescueKey {
-  kind: OpKind.SET_RESCUE_KEY;
-  source: string;
-  fee: string;
-  counter: string;
-  gas_limit: string;
-  storage_limit: string;
-  public_key: string;
-  proof: string;
+  initial_keyring: MichelsonV1Expression;
+  salt: string;
 }
 
 export interface OperationContentsDrainDelegate {
@@ -718,8 +702,7 @@ export type OperationContents =
   | OperationContentsUpdateCompanionKey
   | OperationContentsPreattestationsAggregate
   | OperationContentsAttestationsAggregate
-  | OperationContentsInitAccount
-  | OperationContentsSetRescueKey;
+  | OperationContentsInitAccount;
 
 export interface OperationContentsAndResultMetadataExtended1 {
   balance_updates?: OperationMetadataBalanceUpdates[];
@@ -827,12 +810,6 @@ export interface OperationContentsAndResultMetadataUpdateCompanionKey {
 export interface OperationContentsAndResultMetadataInitAccount {
   balance_updates?: OperationMetadataBalanceUpdates[];
   operation_result: OperationResultInitAccount;
-  internal_operation_results?: InternalOperationResult[];
-}
-
-export interface OperationContentsAndResultMetadataSetRescueKey {
-  balance_updates?: OperationMetadataBalanceUpdates[];
-  operation_result: OperationResultSetRescueKey;
   internal_operation_results?: InternalOperationResult[];
 }
 
@@ -1171,22 +1148,9 @@ export interface OperationContentsAndResultInitAccount {
   gas_limit: string;
   storage_limit: string;
   authenticator_code_hash: string;
-  initial_storage: MichelsonV1Expression;
+  initial_keyring: MichelsonV1Expression;
   salt: string;
-  bls_proofs: string[];
   metadata: OperationContentsAndResultMetadataInitAccount;
-}
-
-export interface OperationContentsAndResultSetRescueKey {
-  kind: OpKind.SET_RESCUE_KEY;
-  source: string;
-  fee: string;
-  counter: string;
-  gas_limit: string;
-  storage_limit: string;
-  public_key: string;
-  proof: string;
-  metadata: OperationContentsAndResultMetadataSetRescueKey;
 }
 
 export interface OperationContentsAndResultDrainDelegate {
@@ -1387,8 +1351,7 @@ export type OperationContentsAndResult =
   | OperationContentsAndResultUpdateCompanionKey
   | OperationContentsAndResultPreattestationsAggregate
   | OperationContentsAndResultAttestationsAggregate
-  | OperationContentsAndResultInitAccount
-  | OperationContentsAndResultSetRescueKey;
+  | OperationContentsAndResultInitAccount;
 
 export type OperationContentsAndResultWithFee =
   | OperationContentsAndResultTransaction
@@ -1405,8 +1368,7 @@ export type OperationContentsAndResultWithFee =
   | OperationContentsAndResultSmartRollupExecuteOutboxMessage
   | OperationContentsAndResultDalPublishCommitment
   | OperationContentsAndResultUpdateCompanionKey
-  | OperationContentsAndResultInitAccount
-  | OperationContentsAndResultSetRescueKey;
+  | OperationContentsAndResultInitAccount;
 
 export enum OPERATION_METADATA {
   TOO_LARGE = 'too large',
@@ -1737,15 +1699,6 @@ export interface OperationResultInitAccount {
   errors?: TezosGenericOperationError[];
 }
 
-/** The result of a Set_rescue_key: `storage_size` is the bytes allocated for the rescue key. */
-export interface OperationResultSetRescueKey {
-  status: OperationResultStatusEnum;
-  balance_updates?: OperationBalanceUpdates;
-  consumed_milligas?: string;
-  storage_size?: string;
-  errors?: TezosGenericOperationError[];
-}
-
 export interface OperationResultDelegation {
   status: OperationResultStatusEnum;
   consumed_gas?: string;
@@ -1891,8 +1844,7 @@ export type BatchOperationResult =
   | OperationResultSmartRollupAddMessages
   | OperationResultSmartRollupOriginate
   | OperationResultUpdateConsensusKey
-  | OperationResultInitAccount
-  | OperationResultSetRescueKey;
+  | OperationResultInitAccount;
 
 export type OperationResult =
   | OperationResultOrigination
@@ -1913,8 +1865,7 @@ export type OperationResult =
   | OperationResultSmartRollupTimeout
   | OperationResultSmartRollupExecuteOutboxMessage
   | OperationResultDalPublishCommitment
-  | OperationResultInitAccount
-  | OperationResultSetRescueKey;
+  | OperationResultInitAccount;
 
 export interface AddressRegistryDiff {
   address: string;

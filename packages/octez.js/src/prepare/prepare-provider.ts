@@ -413,7 +413,6 @@ export class PrepareProvider extends Provider implements PreparationProvider {
         case OpKind.UPDATE_CONSENSUS_KEY:
         case OpKind.UPDATE_COMPANION_KEY:
         case OpKind.INIT_ACCOUNT:
-        case OpKind.SET_RESCUE_KEY:
         case OpKind.SMART_ROLLUP_ADD_MESSAGES:
         case OpKind.SMART_ROLLUP_ORIGINATE:
         case OpKind.SMART_ROLLUP_EXECUTE_OUTBOX_MESSAGE:

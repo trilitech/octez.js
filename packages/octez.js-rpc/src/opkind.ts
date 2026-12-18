@@ -43,5 +43,4 @@ export enum OpKind {
   UPDATE_COMPANION_KEY = 'update_companion_key',
   DOUBLE_CONSENSUS_OPERATION_EVIDENCE = 'double_consensus_operation_evidence',
   INIT_ACCOUNT = 'init_account',
-  SET_RESCUE_KEY = 'set_rescue_key',
 }
